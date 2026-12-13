@@ -141,6 +141,13 @@ frame. For the composed-frame route that is where the panel shows them anyway.
   `GameState.cpp`. `DrawHook_ComposedFrameUp()` is the single owner of "is this
   screen being shown as the game's own frame", read by both `Hooks.cpp` (which
   quad) and the capture condition (whether to redirect).
+- **Weapon and plasmid radial** (`RadialOnPanel`, default off) -- the radial is
+  drawn by the ordinary HUD movie, so no movie name can route it. It is detected
+  instead as a held LB/RB over a paused game (`GameState_TickRadialPanel()`,
+  12-tick hysteresis, fail closed when the camera is starved).
+  `GameState_PanelRouteUp()` is the single owner of "the interface goes on the
+  HUD panel and the world stays in stereo": a `PanelMovies` screen OR the
+  radial. Both `Hooks.cpp` (`ordinaryMenu`) and the HUD gate read it.
 - **Fingerprint tooling** — Numpad `*` clears the table, `3` dumps it, `-` steps
   the isolate walker. The dump is the useful one; the walker cannot catch a rare
   short-lived effect (one candidate per press).

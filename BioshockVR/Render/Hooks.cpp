@@ -565,9 +565,11 @@ static HRESULT __stdcall hkPresent(IDXGISwapChain* sc, UINT SyncInterval, UINT F
             // interface is being captured onto the HUD quad instead and the
             // world keeps rendering in stereo behind it; letting the mono route
             // fire as well would flatten that world AND draw the interface a
-            // second time inside the flat picture.
+            // second time inside the flat picture. A weapon or plasmid radial
+            // held over the paused world (RadialOnPanel) takes the same route,
+            // which is why this reads GameState_PanelRouteUp().
             const bool ordinaryMenu = g_cfg.menuScreen &&
-                !GameState_PanelMovieUp() &&
+                !GameState_PanelRouteUp() &&
                 (starved || paused || anchorUi ||
                     (drawMenu && !GameState_InGame()));
 

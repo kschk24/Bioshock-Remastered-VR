@@ -427,9 +427,18 @@ bool DrawHook_ComposedFrameUp();
 //
 // So this is not a new mechanism -- it is the pause freeze, asked the right
 // question. One predicate, four sites, so they cannot drift apart.
+//
+// THE RADIAL IS THE EXCEPTION (RadialOnPanel). It pauses the game too, but it
+// is a quick pick made while looking at the world, not a page to read. Tester,
+// first run with the hold in place: "the whole image is frozen, so you cant look
+// around in the 3d world and also your hands are frozen which also takes you
+// out". So while the radial is on the HUD panel the head and hands stay live and
+// only game time stands still.
+bool GameState_RadialPanelUp();   // GameState.cpp
 static bool ViewHeldForUi()
 {
-    return GameState_Paused() || DrawHook_ComposedFrameUp();
+    return (GameState_Paused() && !GameState_RadialPanelUp()) ||
+        DrawHook_ComposedFrameUp();
 }
 
 bool GameState_InGame();  // GameState.cpp
@@ -3064,8 +3073,13 @@ static void __fastcall hkCalcView(void* pThis, void* edx,
             // stretches.
             //
             // Hiding by bone and measuring by bone cannot both be true at once.
+            // The radial on the HUD panel pauses too, but the hands stay live
+            // behind it (see ViewHeldForUi), so the sleeves stay hidden. Tester:
+            // "the hand suddenly has the arm model attached, it should just
+            // stay hand".
+            const bool pausedForUi = GameState_Paused() && !GameState_RadialPanelUp();
             const bool hide = g_cfg.hideArmSleeves && g_cfg.sixDofHands &&
-                !theater && !inScripted && !GameState_Paused();
+                !theater && !inScripted && !pausedForUi;
             ArmHide_Update(handsActor, hide);
 
             // M6-S1, DIAGNOSTIC AND READ-ONLY. Behind HandRigProbe, default
@@ -3093,7 +3107,7 @@ static void __fastcall hkCalcView(void* pThis, void* edx,
             // one, holding the plasmid. It also keeps bone 43 -- in the right
             // cluster -- permanently out of reach of the cluster write.
             const bool handsFree = g_cfg.sixDofHands && !theater && !inScripted &&
-                !GameState_Paused();
+                !pausedForUi;
             // M6-S2 INVERTS THIS FOR THE TWO-HANDED WEAPONS. They keep both
             // hands, so `hideHand` is false and the off hand has never tracked
             // there. Two-handing wants the opposite: track while you are REACHING

@@ -1808,8 +1808,10 @@ void DrawHook_EndFrame()
         // capturing as well would draw the interface twice. A panel screen takes
         // the opposite route -- the interface belongs ON the panel and the world
         // stays in stereo -- so it needs the capture running even though the game
-        // has paused underneath it.
-        const bool wantOpen = GameState_PanelMovieUp() ||
+        // has paused underneath it. A weapon or plasmid radial held over the
+        // paused world (RadialOnPanel) takes the same route as a panel screen,
+        // so GameState_PanelRouteUp() owns both.
+        const bool wantOpen = GameState_PanelRouteUp() ||
             !(GameState_MenuUp() || GameState_Paused());
         static int gateRun = 0;
         if (wantOpen == g_hudGateOpen) gateRun = 0;
