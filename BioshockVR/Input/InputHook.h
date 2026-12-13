@@ -109,6 +109,8 @@ bool Input_WeaponWheelHeld();
 // holding the weapon/plasmid radial open for the player. Final bits, after the
 // two-handed-grip suppression. Read by GameState's radial-panel detector.
 bool Input_RadialHeld();
+// HAND_RIGHT for the weapon radial (RB), HAND_LEFT for plasmids (LB), -1 none.
+int  Input_RadialHand();
 
 // The hysteresised grip state for one hand, exactly as the pad synthesis decided
 // it this frame. Published so the two-handed grip engages on the same frame the

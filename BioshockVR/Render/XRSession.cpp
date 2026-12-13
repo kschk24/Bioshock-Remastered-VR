@@ -1185,6 +1185,59 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                                          g_hudDist * sinf(pit),
                                         -g_hudDist * cosf(yaw) * cosf(pit) };
 
+                    // ---- THE RADIAL ON THE HAND (RadialOnHand) -------------
+                    // While the radial holds the panel route, move the quad
+                    // from the head to beside the hand whose button opened it:
+                    // weapons left of the right hand, plasmids right of the
+                    // left, upright and yawed to face the head. LOCAL space, the
+                    // same space the hand poses and `views` are in. The capture
+                    // is the whole screen with the radial in its centre, so only
+                    // a centred square goes on the hand. Fail closed: no hand,
+                    // no tracked grip, no clean read -- the head-locked quad
+                    // above stands.
+                    if (g_cfg.radialOnHand && GameState_RadialPanelUp())
+                    {
+                        const int hand = Input_RadialHand();
+                        HandPose hp;
+                        const bool ok = hand >= 0 && Input_GetHandPose(hand, &hp) &&
+                            hp.gripValid;
+                        static int s_lastHand = -2;
+                        const int shown = ok ? hand : -1;
+                        if (shown != s_lastHand)
+                        {
+                            s_lastHand = shown;
+                            Log(">>> RADIAL HAND: %s", shown == HAND_RIGHT ? "right (weapons)" :
+                                shown == HAND_LEFT ? "left (plasmids)" : "none, head-locked fallback");
+                        }
+                        if (ok)
+                        {
+                            const float hx = 0.5f * (views[0].pose.position.x + views[1].pose.position.x);
+                            const float hz = 0.5f * (views[0].pose.position.z + views[1].pose.position.z);
+                            float fx = hp.gripPos[0] - hx, fz = hp.gripPos[2] - hz;
+                            float fl = sqrtf(fx * fx + fz * fz);
+                            if (fl < 1e-3f) { fx = 0.f; fz = -1.f; fl = 1.f; }
+                            fx /= fl; fz /= fl;
+                            // OpenXR: +x right, +y up, -z forward. Right of the
+                            // head-to-hand direction is (-fz, 0, fx).
+                            const float rx = -fz, rz = fx;
+                            // Toward the other hand: left of the right hand, right of the left.
+                            const float side = (hand == HAND_RIGHT ? -1.f : 1.f) * g_cfg.radialHandSide;
+                            const float px = hp.gripPos[0] + side * rx;
+                            const float py = hp.gripPos[1] + g_cfg.radialHandUp;
+                            const float pz = hp.gripPos[2] + side * rz;
+                            // Yaw only, so it stays upright; the quad's +Z faces the head.
+                            const float th = atan2f(hx - px, hz - pz);
+                            hq.space = g_space;
+                            hq.pose.orientation = { 0.f, sinf(th * 0.5f), 0.f, cosf(th * 0.5f) };
+                            hq.pose.position = { px, py, pz };
+                            const int32_t side_px = (int32_t)(g_cfg.radialHandCrop * (float)g_hudScH);
+                            hq.subImage.imageRect.offset = { ((int32_t)g_hudScW - side_px) / 2,
+                                                             ((int32_t)g_hudScH - side_px) / 2 };
+                            hq.subImage.imageRect.extent = { side_px, side_px };
+                            hq.size = { g_cfg.radialHandSize, g_cfg.radialHandSize };
+                        }
+                    }
+
                     layers[layerCount] = (const XrCompositionLayerBaseHeader*)&hq;
                     ++layerCount;
                 }

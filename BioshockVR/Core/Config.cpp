@@ -517,6 +517,11 @@ void Config_Load(const char* iniPath)
     CfgStr("FollowMovies", "", g_cfg.followMovies, sizeof(g_cfg.followMovies));
     CfgStr("PanelMovies", "", g_cfg.panelMovies, sizeof(g_cfg.panelMovies));
     g_cfg.radialOnPanel = CfgBool("RadialOnPanel", false);
+    g_cfg.radialOnHand = CfgBool("RadialOnHand", false);
+    g_cfg.radialHandSize = CfgFloat("RadialHandSize", g_cfg.radialHandSize, 0.05f, 1.0f);
+    g_cfg.radialHandCrop = CfgFloat("RadialHandCrop", g_cfg.radialHandCrop, 0.1f, 1.0f);
+    g_cfg.radialHandSide = CfgFloat("RadialHandSide", g_cfg.radialHandSide, -0.5f, 0.5f);
+    g_cfg.radialHandUp = CfgFloat("RadialHandUp", g_cfg.radialHandUp, -0.5f, 0.5f);
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
 
     // debug / probe
@@ -806,6 +811,12 @@ void Config_Load(const char* iniPath)
     CfgEcho("RadialOnPanel", "%d%s", (int)g_cfg.radialOnPanel,
         g_cfg.radialOnPanel ? "   (weapon/plasmid radial on the HUD panel, world in stereo)"
         : "");
+    CfgEcho("RadialOnHand", "%d%s", (int)g_cfg.radialOnHand,
+        g_cfg.radialOnHand ? "   (radial beside the hand that opened it)" : "");
+    if (g_cfg.radialOnHand)
+        CfgEcho("RadialHand", "size %.2f m  crop %.2f  side %.2f m  up %.2f m",
+            g_cfg.radialHandSize, g_cfg.radialHandCrop,
+            g_cfg.radialHandSide, g_cfg.radialHandUp);
     CfgEcho("FollowMovies", "'%s'%s", g_cfg.followMovies,
         g_cfg.followMovies[0] ? "   (whole frame, follows your head)" : "");
     CfgEcho("WaterProbe", "%d", g_cfg.waterProbe);

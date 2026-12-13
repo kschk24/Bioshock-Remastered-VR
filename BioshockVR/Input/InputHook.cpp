@@ -260,6 +260,14 @@ bool Input_GetTurnX(float* out)
 static volatile long g_radialHeld = 0;
 
 bool Input_RadialHeld() { return g_radialHeld != 0; }
+// Which hand holds it: RB (weapons) is the right hand, LB (plasmids) the left.
+int Input_RadialHand()
+{
+    const long h = g_radialHeld;
+    if (h & 2) return HAND_RIGHT;
+    if (h & 1) return HAND_LEFT;
+    return -1;
+}
 
 // The weapon/plasmid radial owns both sticks while a grip is held.
 bool Input_WeaponWheelHeld()
@@ -1748,8 +1756,9 @@ static void FillFromPad(const PadState& s, XI_STATE* out)
         btn |= XI_LSHOULDER;
     if (gripROn)                           btn |= XI_RSHOULDER;
 
+    // Bit 1 LB, bit 2 RB -- Input_RadialHeld() only asks for nonzero.
     _InterlockedExchange(&g_radialHeld,
-        (btn & (XI_LSHOULDER | XI_RSHOULDER)) != 0 ? 1 : 0);
+        ((btn & XI_LSHOULDER) ? 1 : 0) | ((btn & XI_RSHOULDER) ? 2 : 0));
     out->Gamepad.wButtons = btn;
 }
 

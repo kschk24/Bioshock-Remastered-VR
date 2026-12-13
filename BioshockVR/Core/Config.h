@@ -291,6 +291,17 @@ struct VrConfig
     // Off by default.
     bool  radialOnPanel = false;
 
+    // With RadialOnPanel, put the radial beside the hand that opened it instead
+    // of in the middle of the view: weapons just left of the right hand,
+    // plasmids just right of the left hand, upright and turned to face the
+    // head. The HUD capture is the whole screen, so only a centred square of it
+    // (radialHandCrop, fraction of its height) goes on the hand. Off by default.
+    bool  radialOnHand    = false;
+    float radialHandSize  = 0.25f;   // metres, the square's side
+    float radialHandCrop  = 0.70f;   // fraction of the capture height
+    float radialHandSide  = 0.12f;   // metres toward the other hand
+    float radialHandUp    = 0.05f;   // metres above the grip point
+
     // Read-only. Logs textured full-screen-ish quads with their viewport, once a
     // second, so an effect that covers only part of the view can be identified
     // by walking in and out of it. Silent unless such a draw happens.
