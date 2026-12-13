@@ -105,6 +105,11 @@ void Input_Tick();
 void Input_Remove();
 bool Input_WeaponWheelHeld();
 
+// True when the mod's last synthesised pad state held LB or RB, i.e. it is
+// holding the weapon/plasmid radial open for the player. Final bits, after the
+// two-handed-grip suppression. Read by GameState's radial-panel detector.
+bool Input_RadialHeld();
+
 // The hysteresised grip state for one hand, exactly as the pad synthesis decided
 // it this frame. Published so the two-handed grip engages on the same frame the
 // plasmid radial would have -- a second threshold test against the raw axis

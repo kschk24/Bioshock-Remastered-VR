@@ -253,6 +253,14 @@ bool Input_GetTurnX(float* out)
     return true;
 }
 
+// Whether the LAST synthesised pad state carried LB or RB -- the buttons that
+// hold the weapon/plasmid radial open. Taken from the final bits at the end of
+// FillFromPad, so the two-handed grip and TwoHandBlockRadial suppression are
+// already applied: a grip that did not send LB does not count.
+static volatile long g_radialHeld = 0;
+
+bool Input_RadialHeld() { return g_radialHeld != 0; }
+
 // The weapon/plasmid radial owns both sticks while a grip is held.
 bool Input_WeaponWheelHeld()
 {
@@ -1740,6 +1748,8 @@ static void FillFromPad(const PadState& s, XI_STATE* out)
         btn |= XI_LSHOULDER;
     if (gripROn)                           btn |= XI_RSHOULDER;
 
+    _InterlockedExchange(&g_radialHeld,
+        (btn & (XI_LSHOULDER | XI_RSHOULDER)) != 0 ? 1 : 0);
     out->Gamepad.wButtons = btn;
 }
 
