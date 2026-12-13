@@ -47,7 +47,7 @@ True when all of these hold:
 1. `g_cfg.radialOnPanel` is set (new INI key `RadialOnPanel`, default `0`).
 2. `GameState_Paused()`.
 3. The mod is currently holding LB or RB for the player. `InputHook.cpp`
-   publishes this as an interlocked flag written where `radialOpen` is computed
+   publishes this as an interlocked flag set from the final LB/RB bits at the end of `FillFromPad`, after the two-handed-grip suppression
    (`Input_RadialHeld()`), so no other module re-derives grip thresholds.
 4. Neither an anchor nor a follow screen is up (`AnchorMovies` /
    `FollowMovies` do not match). Named screens keep their routes.
