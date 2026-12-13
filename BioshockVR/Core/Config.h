@@ -285,6 +285,12 @@ struct VrConfig
     // Empty by default: nothing changes route until you say so.
     char  panelMovies[512] = {};
 
+    // The weapon/plasmid radial takes the PanelMovies route while it is held
+    // over a paused world -- interface on the HUD panel, world in stereo. The
+    // radial is not a separate Flash movie, so it cannot be named in that list.
+    // Off by default.
+    bool  radialOnPanel = false;
+
     // Read-only. Logs textured full-screen-ish quads with their viewport, once a
     // second, so an effect that covers only part of the view can be identified
     // by walking in and out of it. Silent unless such a draw happens.

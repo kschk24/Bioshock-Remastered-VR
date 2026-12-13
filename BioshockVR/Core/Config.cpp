@@ -516,6 +516,7 @@ void Config_Load(const char* iniPath)
     CfgStr("SceneMovies", "", g_cfg.sceneMovies, sizeof(g_cfg.sceneMovies));
     CfgStr("FollowMovies", "", g_cfg.followMovies, sizeof(g_cfg.followMovies));
     CfgStr("PanelMovies", "", g_cfg.panelMovies, sizeof(g_cfg.panelMovies));
+    g_cfg.radialOnPanel = CfgBool("RadialOnPanel", false);
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
 
     // debug / probe
@@ -802,6 +803,9 @@ void Config_Load(const char* iniPath)
     CfgEcho("PanelMovies", "'%s'%s", g_cfg.panelMovies,
         g_cfg.panelMovies[0] ? "   (interface on the HUD panel, world in stereo)"
         : "   (none)");
+    CfgEcho("RadialOnPanel", "%d%s", (int)g_cfg.radialOnPanel,
+        g_cfg.radialOnPanel ? "   (weapon/plasmid radial on the HUD panel, world in stereo)"
+        : "");
     CfgEcho("FollowMovies", "'%s'%s", g_cfg.followMovies,
         g_cfg.followMovies[0] ? "   (whole frame, follows your head)" : "");
     CfgEcho("WaterProbe", "%d", g_cfg.waterProbe);
