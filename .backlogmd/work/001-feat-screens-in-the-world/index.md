@@ -2,8 +2,8 @@
 
 ```yaml
 work: Screens in the world
-status: open
-assignee: ""
+status: in-progress
+assignee: "claude"
 ```
 
 <!-- DESCRIPTION -->

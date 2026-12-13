@@ -2,10 +2,10 @@
 
 ```yaml
 task: Headset test pinned panel pages
-status: open
+status: in-progress
 priority: 10
 dep: []
-assignee: ""
+assignee: "claude"
 requiresHumanReview: true
 expiresAt: null
 ```
