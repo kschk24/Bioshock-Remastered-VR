@@ -168,6 +168,17 @@ bool GameState_FollowMovieUp();
 // open, or the interface would be drawn twice. Empty list == always false.
 bool GameState_PanelMovieUp();
 
+// The weapon/plasmid radial held open over a paused world, with RadialOnPanel=1.
+// Tick once per Present (render thread); the query is debounced over 12 ticks.
+// Never true while an AnchorMovies/FollowMovies screen is up or the camera is
+// starved -- those keep their existing routes.
+void GameState_TickRadialPanel();
+bool GameState_RadialPanelUp();
+
+// The single owner of "show the interface on the HUD panel, world in stereo":
+// a PanelMovies screen OR the radial above. Both route consumers read this.
+bool GameState_PanelRouteUp();
+
 void GameState_Reset();
 bool GameState_Cutscene();
 bool GameState_InGame();

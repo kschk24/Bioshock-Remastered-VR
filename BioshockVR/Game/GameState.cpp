@@ -835,6 +835,55 @@ static long g_panelMovie = 0;
 
 bool GameState_PanelMovieUp() { return g_panelMovie != 0; }
 
+// ---- RADIAL ON THE PANEL -----------------------------------------------------
+// The radial is not a Flash movie of its own -- HUDRadial.swf/HUDPC.swf is the
+// one movie playing in ordinary play too -- so PanelMovies cannot name it, and
+// the RadialActive input context never locks (see the header). What IS reliable:
+// Level.Pauser (the radial pauses) and the LB/RB bits the mod itself sends to
+// hold the radial open. Both together, outside a named anchor/follow screen and
+// with the camera still producing views, is "the radial is up over a world".
+//
+// Debounced like the HUD gate: 12 consecutive ticks before switching either
+// way, so a grip tap or a one-tick pause flip never changes the route.
+bool Input_RadialHeld();       // InputHook.cpp
+bool CameraHook_Starved();     // CameraHook.cpp
+
+static volatile long g_radialPanel = 0;
+
+void GameState_TickRadialPanel()
+{
+    const bool paused  = GameState_Paused();
+    const bool held    = Input_RadialHeld();
+    const bool starved = CameraHook_Starved();
+    const bool named   = GameState_AnchorMovieUp() || GameState_FollowMovieUp();
+
+    const bool raw = g_cfg.radialOnPanel && paused && held && !named && !starved;
+
+    // Fail closed, and say so once per open: no views means no stereo pair to
+    // show behind the panel, so the flat route keeps the radial.
+    static bool s_starvedLogged = false;
+    const bool starvedOpen = g_cfg.radialOnPanel && paused && held && starved;
+    if (starvedOpen && !s_starvedLogged)
+        Log(">>> RADIAL PANEL: starved, flat fallback");
+    s_starvedLogged = starvedOpen;
+
+    static int s_run = 0;
+    const bool cur = g_radialPanel != 0;
+    if (raw == cur) { s_run = 0; return; }
+    if (++s_run < 12) return;
+    s_run = 0;
+    _InterlockedExchange(&g_radialPanel, raw ? 1 : 0);
+    Log(">>> RADIAL PANEL %s  paused=%d held=%d starved=%d named=%d",
+        raw ? "ON" : "OFF", (int)paused, (int)held, (int)starved, (int)named);
+}
+
+bool GameState_RadialPanelUp() { return g_radialPanel != 0; }
+
+bool GameState_PanelRouteUp()
+{
+    return GameState_PanelMovieUp() || GameState_RadialPanelUp();
+}
+
 bool GameState_AnchorMovieUp() { return g_anchorMovie != 0; }
 
 // ---- THE FULL SCREEN, FOLLOWING YOUR HEAD --------------------------------

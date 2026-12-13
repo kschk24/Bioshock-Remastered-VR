@@ -518,6 +518,7 @@ static HRESULT __stdcall hkPresent(IDXGISwapChain* sc, UINT SyncInterval, UINT F
             const bool starved = CameraHook_Starved();
             const bool drawMenu = DrawHook_MenuUp();
             const bool paused = GameState_Paused();
+            GameState_TickRadialPanel();
 
             // Two independent routes to the same quad. The classifier catches
             // prerendered movies, which is what the intro is; the context
