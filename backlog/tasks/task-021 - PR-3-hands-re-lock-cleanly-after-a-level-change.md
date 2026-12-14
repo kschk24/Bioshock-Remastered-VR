@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@kschi'
 created_date: '2026-12-14 19:03'
-updated_date: '2026-12-14 20:11'
+updated_date: '2026-12-14 20:15'
 labels:
   - upstream
 milestone: m-1
@@ -24,8 +24,8 @@ Upstream PR from commit 8b42a8d on branch fix/hands-probe-level-reset. State fro
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Fresh branch off upstream main (54061e9) with only the cherry-picked commit
-- [ ] #2 Commit message reworded in upstream style, Co-Authored-By Claude
-- [ ] #3 Applies cleanly, builds with tools/build-linux.sh, diff touches only Hands/HandsProbe.cpp
+- [x] #1 Fresh branch off upstream main (54061e9) with only the cherry-picked commit
+- [x] #2 Commit message reworded in upstream style, Co-Authored-By Claude
+- [x] #3 Applies cleanly, builds with tools/build-linux.sh, diff touches only Hands/HandsProbe.cpp
 - [ ] #4 PR text reviewed by tester; pushed and opened only after their yes
 <!-- AC:END -->
