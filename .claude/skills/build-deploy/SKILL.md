@@ -1,11 +1,22 @@
 ---
 name: build-deploy
-description: Build BioshockVR.dll and/or the OpenXR shim, deploy to the game folder, and verify the build stamp actually advanced. Use whenever the user asks to build, rebuild, compile, or deploy the mod, or before any headset test.
+description: Build BioshockVR.dll and/or the OpenXR shim, deploy to the game folder, and verify the build stamp actually advanced. Use whenever the user asks to build, rebuild, compile, or deploy the mod, or before any headset test. Linux fork: build with tools/build-linux.sh (see the Linux branch below); upstream Windows MSBuild instructions follow.
 ---
 
 # Build and deploy
 
-## Build
+## Build — Linux fork (this repo, played via Lutris/Proton): use this branch
+
+```bash
+bash tools/build-linux.sh
+```
+
+clang-cl cross-build targeting i686-pc-windows-msvc; output lands in `build-linux/`:
+`BioshockVR.dll`, `dxgi.dll`, `openxr_loader.dll` (about 13 s). MinGW does not work —
+the source uses MSVC `__try`/`__except`. Details and game-folder paths: `AGENTS.md`
+("Linux workflow"). Deploy from `build-linux/`, never from `Release/`.
+
+## Build — upstream Windows (MSBuild)
 
 Both projects are **`Release | Win32`**. Win32 is mandatory — the game is 32-bit.
 
@@ -40,6 +51,13 @@ finding, not noise.
 The game folder is **writable without elevation**. Copy the DLL directly; the
 user should never have to run a deploy script.
 
+Linux fork game folders (see `AGENTS.md`): GOG tester build at
+`~/Games/gog/bioshock-remastered/drive_c/GOG Games/BioShock Remastered/Build/Final`,
+Steam Legacy build at
+`~/.local/share/Steam/steamapps/common/BioShock Remastered/Build/Final`.
+
+Windows upstream:
+
 ```
 C:\Program Files (x86)\Steam\steamapps\common\BioShock Remastered\Build\Final\
 ```
@@ -53,12 +71,18 @@ the game loads nothing at all. Back up the existing one first, and verify with
 `dumpbin /EXPORTS` that the five game-facing names (`CreateDXGIFactory`, ...)
 are present -- `ModuleDefinitionFile` is set only on `Release|Win32`.
 
-1. Check the game is closed (`tasklist | grep -i bioshock`). A running game locks
-   the DLL and the copy fails.
+1. Check the game is closed (`tasklist | grep -i bioshock` on Windows;
+   `pgrep -f '^C:.*BioshockHD\.exe'` on Linux — a bare `pgrep -f BioshockHD.exe`
+   matches the checking shell itself). A running game locks the DLL and the copy
+   fails. Never kill the game; ask the tester to quit.
 2. For a structural change, back up the existing DLL first
    (`BioshockVR.dll.pre-refactor-backup` or similar) so the user has a one-copy
    rollback that does not need a rebuild.
-3. Copy `Release/BioshockVR.dll` → `<game>/BioshockVR.dll`.
+3. Copy the mod DLL → `<game>/BioshockVR.dll` (`Release/BioshockVR.dll` on Windows,
+   `build-linux/BioshockVR.dll` on the Linux fork). On Linux also deploy
+   `build-linux/dxgi.dll`, `build-linux/openxr_loader.dll`, and — first time only —
+   `openvr_api.dll` + `openvr_input/` from the working GOG folder (the shim fails
+   with `openvr_api.dll not found` without them).
 
 The shim is deployed as a **pristine source** (`openxr_loader_steam.dll`), never
 over the live `openxr_loader.dll` — `Setup.bat` selects the live loader by
