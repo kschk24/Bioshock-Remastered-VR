@@ -1146,6 +1146,42 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                     ID3D11Texture2D* hudSrc = DrawHook_HudTextureForSubmit(g_ctx);
                     g_ctx->CopyResource(g_hudImages[hi].texture,
                         hudSrc ? hudSrc : DrawHook_HudTexture());
+
+                    // ---- THE STOCK RETICLE, CUT OUT OF THE HUD (HudCenterMask) --
+                    // The game's own crosshair sits dead centre of the HUD and
+                    // means nothing in VR, where the dot rides the hand. The
+                    // engine switch (DisableReticle) cannot reach the GOG build,
+                    // so blank a small centred square of the HUD image instead.
+                    // Ordinary play only: the radial and panel pages need their
+                    // middle. Tester: "cut out like the middle".
+                    if (g_cfg.hudCenterMask > 0.f && !GameState_PanelRouteUp())
+                    {
+                        static ID3D11Texture2D* s_zero = nullptr;
+                        static UINT s_zw = 0; static DXGI_FORMAT s_zf = DXGI_FORMAT_UNKNOWN;
+                        D3D11_TEXTURE2D_DESC sd = {};
+                        g_hudImages[hi].texture->GetDesc(&sd);
+                        UINT side = (UINT)(g_cfg.hudCenterMask * (float)sd.Height);
+                        if (side < 2) side = 2;
+                        if (side > sd.Height) side = sd.Height;
+                        if (side > sd.Width) side = sd.Width;
+                        if (!s_zero || s_zw != side || s_zf != sd.Format)
+                        {
+                            if (s_zero) { s_zero->Release(); s_zero = nullptr; }
+                            D3D11_TEXTURE2D_DESC zd = {};
+                            zd.Width = side; zd.Height = side; zd.MipLevels = 1; zd.ArraySize = 1;
+                            zd.Format = sd.Format; zd.SampleDesc.Count = 1;
+                            zd.Usage = D3D11_USAGE_DEFAULT;
+                            std::vector<uint32_t> zeros((size_t)side * side * 2, 0u);  // up to 8 bytes/px
+                            D3D11_SUBRESOURCE_DATA zs = { zeros.data(), side * 8u, 0 };
+                            if (FAILED(g_dev->CreateTexture2D(&zd, &zs, &s_zero))) s_zero = nullptr;
+                            s_zw = side; s_zf = sd.Format;
+                            Log(">>> HUD MASK: centre %ux%u of %ux%u %s", side, side,
+                                sd.Width, sd.Height, s_zero ? "ready" : "FAILED");
+                        }
+                        if (s_zero)
+                            g_ctx->CopySubresourceRegion(g_hudImages[hi].texture, 0,
+                                (sd.Width - side) / 2, (sd.Height - side) / 2, 0, s_zero, 0, nullptr);
+                    }
                     XrSwapchainImageReleaseInfo hri = { XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
                     xrReleaseSwapchainImage(g_hudSc, &hri);
 
