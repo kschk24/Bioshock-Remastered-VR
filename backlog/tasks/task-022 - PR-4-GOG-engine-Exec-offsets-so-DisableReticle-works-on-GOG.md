@@ -1,0 +1,30 @@
+---
+id: TASK-022
+title: 'PR 4: GOG engine-Exec offsets, so DisableReticle works on GOG'
+status: To Do
+assignee: []
+created_date: '2026-12-14 19:03'
+updated_date: '2026-12-14 19:22'
+labels:
+  - upstream
+milestone: m-1
+dependencies: []
+references:
+  - 1beb86e
+priority: medium
+ordinal: 23000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Upstream PR from commit 1beb86e on branch docs/gog-engine-exec-offsets. Upstream's own docs say the engine-Exec reticle disable fails on GOG; these are the GOG values with how they were derived. Files: docs/ENGINE-MAP.md, dist/BioshockVR.ini (commented lines only). Shared PR steps live in the milestone description. (Was 43ce3de before the dev rebase.)
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Fresh branch off upstream main (54061e9) with only the cherry-picked commit
+- [ ] #2 Commit message reworded in upstream style, Co-Authored-By Mistral Vibe
+- [ ] #3 Applies cleanly, builds with tools/build-linux.sh, diff touches only docs/ENGINE-MAP.md and dist/BioshockVR.ini
+- [ ] #4 PR text reviewed by tester; pushed and opened only after their yes
+<!-- AC:END -->

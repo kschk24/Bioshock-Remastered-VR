@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-14 09:28'
-updated_date: '2026-12-14 16:12'
+updated_date: '2026-12-14 18:24'
 labels:
   - screens-in-the-world
 dependencies:
@@ -27,6 +27,14 @@ First step is diagnostic and ini-only: move Hacking from the tester's PanelMovie
 - [ ] #2 Hack background on the panel, eye image free of the full-screen video
 - [ ] #3 Other screens unaffected
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+CORRECTION 2026-12-14 18:45: the earlier resume note said AC #2/#3 would be verified in the combined run -- the combined run happened (18:03-18:10) but the tester did NOT reach a hacking minigame ('havent tested yet'). AC #2 and #3 remain UNVERIFIED. Next time the tester hacks something, the log carries the verdict (ANCHOR TEX / BINK DRAW lines).
+
+2026-12-14: TASK-018 found the black world behind Bink pages = engine ClearRenderTargetView(backbuffer, black) after the composite. PanelLiveWorld=1 (c65ed8a on vibe/legacy-diag-cycle2) skips it on all PanelMovies pages incl. Hacking. Tester has it on; hacking not yet reached in-game. Check log for 'BB CLEAR: ... AFTER the composite ... SKIPPED' while hacking.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

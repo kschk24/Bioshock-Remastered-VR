@@ -1,9 +1,10 @@
 ---
 id: TASK-014
 title: Prove which Bioshock.ini write makes the Legacy display fix stick
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-14 13:02'
+updated_date: '2026-12-14 18:42'
 labels:
   - needs-human-review
 dependencies:
@@ -41,3 +42,9 @@ Goal: know which write is load-bearing, then keep only that one (or keep both wi
 3. Variant runs, one per cycle: (a) exit write disabled by INI switch, (b) startup write disabled. Fresh ini each time. Count launches until clean.
 4. Record result in docs/ENGINE-MAP.md or docs/modules/config.md and DECISIONS; remove the write that is not needed.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+RESOLVED 2026-12-14 by adopting upstream PR #10 (katsanva, merged into dev). Exit write (SyncGameIniAtExit) removed; the load-bearing write is the rewrite after the first wrong-sized backbuffer (Hooks.cpp DescribeOnce -> SyncGameIni), which lands after the game's own startup save. Kept DLL MenuViewportX/Y write. Headset 19:40 on a reset mode-2 ini: launch 1 wrong size, launch 2 2750x2850 and main menu right. AC #1/#2 moot (exit write gone).
+<!-- SECTION:NOTES:END -->
