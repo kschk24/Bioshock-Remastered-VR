@@ -149,9 +149,11 @@ static void WriteInt(const char* path, const char* sec, const char* key, int val
         Log("!!! gameini: write [%s] %s failed (err %lu)", sec, key, GetLastError());
 }
 
-// The display keys: viewport sizes and the window mode. Called at startup
-// AND again at process exit -- see SyncGameIniAtExit for why the second
-// call is the one that actually lands on Steam Legacy.
+// The viewport sizes. The window mode (WindowDisplayMode) is written further
+// down, with the Fullscreen setting it follows. On Steam Legacy neither write
+// reaches the CURRENT launch -- the engine read the ini before the mod loaded
+// and saves its own values back a few seconds in -- so Hooks.cpp calls
+// SyncGameIni() once more when the first backbuffer has the wrong size.
 static void WriteDisplayKeys(const char* path)
 {
     // Resolution. 0 means "don't touch it".
@@ -173,27 +175,9 @@ static void WriteDisplayKeys(const char* path)
         // Legacy (2026-12-14); the GOG ini had it at the buffer size already.
         WriteInt(path, kSecWin, "MenuViewportX", g_cfg.resX);
         WriteInt(path, kSecWin, "MenuViewportY", g_cfg.resY);
-
-        // BORDERLESS. Steam Legacy (app 409710) added WindowDisplayMode, and
-        // its default 2 is a borderless window sized to the DESKTOP: every
-        // viewport key above is ignored and the eyes get a 2560x1440 strip
-        // with black bars. 0 is the plain window GOG always ran in, and the
-        // game then builds the full buffer on its own -- MEASURED 2026-12-14,
-        // 2750x2850 with no swapchain hooks. Only rewritten when the key
-        // already exists, so builds that never had it are left alone.
-        char dm[16] = {};
-        GetPrivateProfileStringA(kSecWin, "WindowDisplayMode", "", dm, sizeof(dm), path);
-        if (dm[0] && strcmp(dm, "0") != 0)
-        {
-            Log("gameini: WindowDisplayMode was %s (borderless = desktop-sized "
-                "buffer) -> 0", dm);
-            WritePrivateProfileStringA(kSecWin, "WindowDisplayMode", "0", path);
-        }
     }
 }
 
-// Path found at startup, reused at exit so DLL_PROCESS_DETACH does no search.
-static char s_gameIniPath[MAX_PATH] = {};
 
 void SyncGameIni()
 {
@@ -211,7 +195,6 @@ void SyncGameIni()
         return;
     }
     Log("gameini: %s", path);
-    strncpy_s(s_gameIniPath, MAX_PATH, path, _TRUNCATE);
 
     // FOV. Round to int -- HorizontalFOV is an integer key in this game.
     const int fov = (int)(g_cfg.fovDeg + 0.5f);
@@ -243,8 +226,15 @@ void SyncGameIni()
     // per composition no matter what SyncInterval says, which is why
     // DisableVSync=1 never helped. -1 leaves the game's own choice alone.
     if (g_cfg.fullscreen >= 0)
+    {
         WritePrivateProfileStringA(kSecWin, "StartupFullscreen",
             g_cfg.fullscreen ? "True" : "False", path);
+
+        // Legacy Edition goes by this key instead: 0 windowed, 1 fullscreen,
+        // 2 borderless. It ships as 2, which replaces every viewport size above
+        // with the desktop size.
+        WriteInt(path, kSecWin, "WindowDisplayMode", g_cfg.fullscreen ? 1 : 0);
+    }
 
     WritePrivateProfileStringA(nullptr, nullptr, nullptr, path);   // flush cache
 
@@ -259,7 +249,7 @@ void SyncGameIni()
     Log("gameini: HorizontalFOV      = %d   (we want %d)", gotFov, fov);
     Log("gameini: WindowedViewport   = %d x %d", gotX, gotY);
     Log("gameini: FullscreenViewport = %d x %d", gotFsX, gotFsY);
-    Log("gameini: MenuViewport       = %d x %d   WindowDisplayMode = %d",
+    Log("gameini: MenuViewport       = %d x %d   WindowDisplayMode = %d   (0 windowed, 1 fullscreen, 2 borderless)",
         GetPrivateProfileIntA(kSecWin, "MenuViewportX", -1, path),
         GetPrivateProfileIntA(kSecWin, "MenuViewportY", -1, path),
         GetPrivateProfileIntA(kSecWin, "WindowDisplayMode", -1, path));
@@ -286,25 +276,4 @@ void SyncGameIni()
     {
         Log("gameini: FOV in sync. Report == actual.");
     }
-}
-
-// EXIT RE-WRITE. The loader pulls the mod in on the game's first dxgi call, and
-// by then the engine has ALREADY read Bioshock.ini -- so the startup write only
-// reaches the NEXT launch. That is fine on GOG, where the game keeps what it
-// read and saves it back unchanged. It is not fine on Steam Legacy: in
-// borderless mode the engine holds the DESKTOP size and mode 2 in memory and
-// saves THOSE at exit, over our write -- MEASURED 2026-12-14, every launch came
-// up 2560x1440 with the ini reverted. The engine saves its config before
-// ExitProcess, and process detach runs inside ExitProcess, so writing the
-// display keys again here lands after the game's save and sticks.
-//
-// Called from DllMain under the loader lock: profile-string writes only, no
-// library loads, no search. A killed process skips this, but a killed process
-// also skips the game's own save, so the startup write survives instead.
-void SyncGameIniAtExit()
-{
-    if (!g_cfg.syncGameIni || !s_gameIniPath[0])
-        return;
-    WriteDisplayKeys(s_gameIniPath);
-    WritePrivateProfileStringA(nullptr, nullptr, nullptr, s_gameIniPath);   // flush cache
 }
