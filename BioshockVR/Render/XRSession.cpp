@@ -114,6 +114,42 @@ static unsigned g_w = 0, g_h = 0;
 static ID3D11Texture2D* g_stageL = nullptr;
 static bool             g_stageLValid = false;
 
+// ---- HELD VIEW (TASK-018) ------------------------------------------------
+// A fullscreen-movie panel page (the commentary tape) draws ONLY the movie --
+// after the redirect takes it to the panel, the eye backbuffer is 100% black
+// (F4-measured, 2026-12-14: eye0 solid black while a tape played, eye1 with
+// PausePC up carried the world). While GameState_HoldMovieUp() is true, the
+// pair below is submitted instead of the engine's empty frames: the last LIVE
+// stereo pair, WITH THE POSES IT WAS RENDERED AT. The poses matter as much as
+// the pixels: a frozen image under a head-following pose reads as a world
+// glued to your face (cycle 1 of this feature), while the captured poses keep
+// the frozen world locked in place and the head free to turn.
+//
+// TWO GENERATIONS, because the movie can start BETWEEN the two eyes of a pair
+// (cycle 1 shipped a held LEFT that was live and a held RIGHT that was the
+// first black movie frame -- "the right eye is darker or even black"). The
+// pending pair is only committed to held on the NEXT live submit, so the
+// onset pair is never more recent than one pair behind, and the pair that
+// goes held always predates the movie by at least one full pair.
+static ID3D11Texture2D* g_holdL = nullptr;
+static ID3D11Texture2D* g_holdR = nullptr;
+static ID3D11Texture2D* g_pendL = nullptr;
+static ID3D11Texture2D* g_pendR = nullptr;
+static bool             g_holdValid = false;    // hold slots carry a live pair
+static bool             g_pendValid = false;    // pending slots carry a pair
+static XrCompositionLayerProjectionView g_holdPv[2] = {};
+static XrCompositionLayerProjectionView g_pendPv[2] = {};
+
+// The held pair's swapchain indices are stale by the time it is resubmitted;
+// only the pose and fov of a saved view are meaningful. Everything else is
+// rebuilt from the live path each frame.
+static void SaveViewPose(XrCompositionLayerProjectionView* dst,
+    const XrCompositionLayerProjectionView* src)
+{
+    dst->pose = src->pose;
+    dst->fov  = src->fov;
+}
+
 static XrViewConfigurationView g_viewCfg[2] = {};
 
 static unsigned long long g_xrFrames = 0;
@@ -783,6 +819,33 @@ static bool EnsureStageL(ID3D11Texture2D* like)
     return true;
 }
 
+// Same shape as stageL, created lazily on the first live pair. FOUR textures:
+// held and pending, one generation each, both stereo -- a single held frame
+// duplicated to both eyes would flatten the frozen world the moment the
+// tester turns their head.
+static bool EnsureHoldTex(ID3D11Texture2D* like, ID3D11Texture2D** slot,
+    const char* name)
+{
+    if (*slot) return true;
+    if (!g_dev || !like) return false;
+
+    D3D11_TEXTURE2D_DESC d = {};
+    like->GetDesc(&d);
+    d.Usage = D3D11_USAGE_DEFAULT;
+    d.CPUAccessFlags = 0;
+    d.MiscFlags = 0;
+
+    HRESULT hr = g_dev->CreateTexture2D(&d, nullptr, slot);
+    if (FAILED(hr) || !*slot)
+    {
+        *slot = nullptr;
+        Log(">>> XR: !!! %s CreateTexture2D FAILED hr=0x%08X",
+            name, (unsigned)hr);
+        return false;
+    }
+    return true;
+}
+
 // Publish head orientation + centre for the game-thread camera write, and for
 // the menu anchor. MUST be called from EVERY path that runs an XR frame -- the
 // menu path included. It was originally only called from SubmitPair, which meant
@@ -915,7 +978,60 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                 if (!logged) { logged = true; Log(">>> XR: LAYER POSE = LATCHED (flicker fix live)"); }
             }
 
-            ID3D11Texture2D* src[2] = { leftImg, rightImg };
+            // ---- HELD VIEW (TASK-018) ------------------------------------
+            // While a fullscreen-movie panel page is up the engine's frames
+            // are empty; submit the held pair instead -- its IMAGES and the
+            // POSES they were rendered at (see the statics block for why the
+            // poses are half the feature). Sampled once per pair here, at the
+            // one place the whole pair is atomically in hand.
+            const bool hold = GameState_HoldMovieUp() && g_holdValid;
+            static bool s_holdWas = false;
+            if (hold != s_holdWas)
+            {
+                s_holdWas = hold;
+                Log(">>> XR: held view %s -- %s",
+                    hold ? "ON (last live pair, frozen, world-locked)"
+                         : "off (live pair)",
+                    hold ? "fullscreen-movie panel page"
+                         : "movie over or page routed away");
+
+                // DIAGNOSTIC (TASK-018, cycle 3): the tester sees the held
+                // world "small with black around" and "not 3d". Dump the pair
+                // that is actually being held, and the pose/fov it goes out
+                // with next to this frame's live ones, once per engage.
+                if (hold)
+                {
+                    const double R2D = 180.0 / 3.14159265358979323846;
+                    D3D11_TEXTURE2D_DESC hd = {};
+                    g_holdL->GetDesc(&hd);
+                    Log(">>> XR: HOLDPROBE tex %ux%u fmt %d | swapchain rect %ux%u",
+                        hd.Width, hd.Height, (int)hd.Format, g_w, g_h);
+                    for (int e = 0; e < 2; ++e)
+                    {
+                        const XrCompositionLayerProjectionView& h = g_holdPv[e];
+                        Log(">>> XR: HOLDPROBE eye %d held pos (%.3f %.3f %.3f) q (%.3f %.3f %.3f %.3f)"
+                            " fov L%.1f R%.1f U%.1f D%.1f",
+                            e, h.pose.position.x, h.pose.position.y, h.pose.position.z,
+                            h.pose.orientation.x, h.pose.orientation.y,
+                            h.pose.orientation.z, h.pose.orientation.w,
+                            h.fov.angleLeft * R2D, h.fov.angleRight * R2D,
+                            h.fov.angleUp * R2D, h.fov.angleDown * R2D);
+                        Log(">>> XR: HOLDPROBE eye %d live pos (%.3f %.3f %.3f) q (%.3f %.3f %.3f %.3f)"
+                            " fov L%.1f R%.1f U%.1f D%.1f",
+                            e, views[e].pose.position.x, views[e].pose.position.y,
+                            views[e].pose.position.z,
+                            views[e].pose.orientation.x, views[e].pose.orientation.y,
+                            views[e].pose.orientation.z, views[e].pose.orientation.w,
+                            views[e].fov.angleLeft * R2D, views[e].fov.angleRight * R2D,
+                            views[e].fov.angleUp * R2D, views[e].fov.angleDown * R2D);
+                    }
+                    DumpHudBmp(g_holdL, "held_l.bmp");
+                    DumpHudBmp(g_holdR, "held_r.bmp");
+                }
+            }
+
+            ID3D11Texture2D* src[2] =
+                { hold ? g_holdL : leftImg, hold ? g_holdR : rightImg };
 
             for (int e = 0; e < 2; ++e)
             {
@@ -964,10 +1080,52 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                         : (g_haveGameFov ? g_gameFov : views[e].fov);
                     pv[e].fov = ScaleFov(base, g_fovScaleH, g_fovScaleV);
                 }
+                // Held view: pose and fov come from the pair's own capture,
+                // not from this frame's head. The frozen world stays where
+                // it was; only the subImage below is this frame's.
+                if (hold)
+                {
+                    pv[e].pose = g_holdPv[e].pose;
+                    pv[e].fov  = g_holdPv[e].fov;
+                }
                 pv[e].subImage.swapchain = g_sc[e];
                 pv[e].subImage.imageRect.offset = { 0, 0 };
                 pv[e].subImage.imageRect.extent = { (int32_t)g_w, (int32_t)g_h };
                 pv[e].subImage.imageArrayIndex = 0;
+            }
+
+            // ---- HELD VIEW: KEEP THE LAST CLEAN LIVE PAIR ------------------
+            // On every LIVE pair: first COMMIT the pair staged last time
+            // (pointer swap, no copy) into the held slots, then stage THIS
+            // pair as pending. One generation of lag on purpose: the movie
+            // can start between the two eyes of a pair, and that onset pair
+            // is only ever pending -- when the hold engages it is skipped
+            // and the held pair is the last FULLY live one.
+            if (!hold)
+            {
+                if (g_pendValid)
+                {
+                    ID3D11Texture2D* t;
+                    t = g_holdL; g_holdL = g_pendL; g_pendL = t;
+                    t = g_holdR; g_holdR = g_pendR; g_pendR = t;
+                    XrCompositionLayerProjectionView v;
+                    for (int e = 0; e < 2; ++e)
+                    {
+                        v = g_holdPv[e]; g_holdPv[e] = g_pendPv[e]; g_pendPv[e] = v;
+                    }
+                    g_holdValid = true;
+                    g_pendValid = false;
+                }
+                if (leftImg && rightImg &&
+                    EnsureHoldTex(leftImg, &g_pendL, "holdL") &&
+                    EnsureHoldTex(rightImg, &g_pendR, "holdR"))
+                {
+                    g_ctx->CopyResource(g_pendL, leftImg);
+                    g_ctx->CopyResource(g_pendR, rightImg);
+                    SaveViewPose(&g_pendPv[0], &pv[0]);
+                    SaveViewPose(&g_pendPv[1], &pv[1]);
+                    g_pendValid = true;
+                }
             }
 
             if (!g_loggedHmdFov)
@@ -1323,6 +1481,15 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
 
                     hq.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT |
                         XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
+                    // HELD VIEW (TASK-018): a fullscreen-movie page is OPAQUE.
+                    // The alpha repair rebuilds alpha from brightness, and the
+                    // tape's video leaves alpha 0 behind, so a dark video frame
+                    // came out mostly transparent -- 98% of cap0's pixels
+                    // (session 18:35) are under 10% brightness. The video fills
+                    // the whole capture, so the quad is submitted without
+                    // source-alpha blending while the hold is up.
+                    if (GameState_HoldMovieUp())
+                        hq.layerFlags = 0;
                     hq.space = g_viewSpace;              // head-locked for now
                     hq.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
                     hq.subImage.swapchain = g_hudSc;
@@ -1858,6 +2025,12 @@ void XR_Shutdown()
 {
     if (g_stageL) { g_stageL->Release(); g_stageL = nullptr; }
     g_stageLValid = false;
+    if (g_holdL) { g_holdL->Release(); g_holdL = nullptr; }
+    if (g_holdR) { g_holdR->Release(); g_holdR = nullptr; }
+    if (g_pendL) { g_pendL->Release(); g_pendL = nullptr; }
+    if (g_pendR) { g_pendR->Release(); g_pendR = nullptr; }
+    g_holdValid = false;
+    g_pendValid = false;
 
     if (g_xhSrc) { g_xhSrc->Release(); g_xhSrc = nullptr; }
     g_xhReady = false;

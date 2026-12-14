@@ -304,6 +304,18 @@ struct VrConfig
     // Empty by default: nothing changes route until you say so.
     char  panelMovies[512] = {};
 
+    // TASK-018. A panel page that is a FULLSCREEN ENGINE MOVIE -- the developer
+    // commentary tape's DeveloperFilmContainer is the measured example. The
+    // engine draws ONLY the movie for those (F4 proved the eye backbuffer is
+    // 100% black while one plays), so after the redirect to the panel there is
+    // nothing left to submit as the world and the panel floats on black. Names
+    // listed here get the HELD VIEW instead: the mod keeps the last live
+    // stereo pair and re-submits it frozen while the movie plays, so the world
+    // stays behind the panel, still look-around-able. Entries should also be
+    // in PanelMovies -- the hold only applies to panel-routed pages.
+    // Empty by default.
+    char  panelHoldMovies[512] = {};
+
     // The weapon/plasmid radial takes the PanelMovies route while it is held
     // over a paused world -- interface on the HUD panel, world in stereo. The
     // radial is not a separate Flash movie, so it cannot be named in that list.

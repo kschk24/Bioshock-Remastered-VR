@@ -835,6 +835,18 @@ static long g_panelMovie = 0;
 
 bool GameState_PanelMovieUp() { return g_panelMovie != 0; }
 
+// ---- HELD VIEW FOR FULLSCREEN-MOVIE PANEL PAGES (TASK-018) -----------------
+// A commentary tape is a panel page AND a fullscreen engine movie: the engine
+// draws only the movie, the redirect takes that to the panel, and what is left
+// for the world layers is a 100% black backbuffer (F4, 2026-12-14). Names in
+// PanelHoldMovies get the held view instead -- XRSession re-submits the last
+// live stereo pair, frozen, while the movie plays.
+// DELIBERATELY AND-ED WITH g_panelMovie: a hold entry that is not panel-routed
+// would fight the theater route for the same movie.
+static long g_holdMovie = 0;
+
+bool GameState_HoldMovieUp() { return g_holdMovie != 0; }
+
 // ---- RADIAL ON THE PANEL -----------------------------------------------------
 // The radial is not a Flash movie of its own -- HUDRadial.swf/HUDPC.swf is the
 // one movie playing in ordinary play too -- so PanelMovies cannot name it, and
@@ -1032,6 +1044,7 @@ static void FlashGuiTick()
             if (g_sceneMovie)  _InterlockedExchange(&g_sceneMovie, 0);
             if (g_followMovie) _InterlockedExchange(&g_followMovie, 0);
             if (g_panelMovie)  _InterlockedExchange(&g_panelMovie, 0);
+            if (g_holdMovie)   _InterlockedExchange(&g_holdMovie, 0);
             s_nextTry = now + s_delay;
             if (s_delay < 5000) s_delay *= 2;
             return;
@@ -1128,6 +1141,25 @@ static void FlashGuiTick()
                 Log(">>> FLASHGUI: %s -- \"%s\"",
                     wantPanel ? "*** THIS SCREEN ON THE HUD PANEL "
                     "(world stays in stereo) ***" : "--- panel off ---", shown);
+        }
+
+        // The hold list rides the same top-movie verdict as the panel route,
+        // one line down from it. wantPanel is recomputed from the current top
+        // movie on every pass, so the AND is self-stabilizing: hold only while
+        // the page is panel-routed, and a hold-listed movie that is not
+        // panel-routed must not fight the theater for it.
+        const long wantHold =
+            wantPanel &&
+            GsListMatches(g_cfg.panelHoldMovies, nameA, nameB) ? 1 : 0;
+
+        if (wantHold != g_holdMovie)
+        {
+            _InterlockedExchange(&g_holdMovie, wantHold);
+            if (logIt)
+                Log(">>> FLASHGUI: %s -- \"%s\"",
+                    wantHold ? "*** HELD VIEW on (fullscreen-movie page: world"
+                    " held frozen behind the panel) ***" : "--- held view off ---",
+                    shown);
         }
     }
 

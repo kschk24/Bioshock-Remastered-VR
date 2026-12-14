@@ -168,6 +168,12 @@ bool GameState_FollowMovieUp();
 // open, or the interface would be drawn twice. Empty list == always false.
 bool GameState_PanelMovieUp();
 
+// TASK-018: the top movie matches PanelHoldMovies AND is panel-routed. The
+// engine draws only the movie for those pages (measured: a 100% black eye
+// backbuffer), so XRSession submits the HELD stereo pair -- the last live
+// world, frozen -- while this is true.
+bool GameState_HoldMovieUp();
+
 // The weapon/plasmid radial held open over a paused world, with RadialOnPanel=1.
 // Tick once per Present (render thread); the query is debounced over 12 ticks.
 // Never true while an AnchorMovies/FollowMovies screen is up or the camera is
