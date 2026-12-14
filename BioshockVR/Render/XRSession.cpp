@@ -961,7 +961,12 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
             // indexes by layerCount precisely because this one may or may not
             // have claimed its slot.
             const bool xhScripted = g_cfg.scriptedQol && GameState_ScriptedAnim();
-            if (g_cfg.crosshair && g_xhReady && HandsProbe_Armed() && !xhScripted)
+            // AND NOT BEHIND A FROZEN-GAME SCREEN. Paused, or a screen on the
+            // HUD panel (the radial, PanelMovies): the dot kept its last aim and
+            // hung there inside the interface. Tester: it "sticks with the hud
+            // and is frozen instead of disappearing".
+            const bool xhUi = GameState_Paused() || GameState_PanelRouteUp();
+            if (g_cfg.crosshair && g_xhReady && HandsProbe_Armed() && !xhScripted && !xhUi)
             {
                 uint32_t xi = 0;
                 XrSwapchainImageAcquireInfo xai = { XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO };
