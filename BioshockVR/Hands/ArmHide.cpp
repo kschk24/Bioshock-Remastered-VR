@@ -1817,11 +1817,20 @@ bool ArmHide_FreezeWeaponHand(void* handsActor, int hand, const void* poseKey)
         // while the Tommy gun's was right, which is what one animation pausing
         // and another not looks like.
         static const DWORD kSettleMinMs = 350;
-        const bool longEnough = (now - g_wpKeyChanged) >= kSettleMinMs;
+        // `now` was read at the top of this function, but a weapon change above
+        // calls ArmHide_ReleaseWeaponHand(), which stamps g_wpKeyChanged with a
+        // FRESH GetTickCount(). When the tick advanced in between, the unsigned
+        // difference wrapped to 4294967295: the log said "pose settled after
+        // 4294967295 ms", the timeout fired on the very frame of the switch, and
+        // the cluster froze on the pose from BEFORE the equip played -- the hand
+        // lowered out of view. Reported: "sometimes the right hand disappears
+        // when switching to the weapon, i can still attack but its not there
+        // visually". A stamp from the future is zero elapsed, never a timeout.
+        const DWORD elapsed = (LONG)(now - g_wpKeyChanged) > 0 ? now - g_wpKeyChanged : 0;
+        const bool longEnough = elapsed >= kSettleMinMs;
         const bool still = longEnough && g_wpLastMoved &&
-            (now - g_wpLastMoved) >= kSettleStillMs;
-        const bool timedOut =
-            (now - g_wpKeyChanged) >= (DWORD)g_cfg.weaponSwitchSettleMs;
+            (LONG)(now - g_wpLastMoved) >= (LONG)kSettleStillMs;
+        const bool timedOut = elapsed >= (DWORD)g_cfg.weaponSwitchSettleMs;
         if (!still && !timedOut) return false;
 
         g_wpSettling = false;
@@ -1836,7 +1845,7 @@ bool ArmHide_FreezeWeaponHand(void* handsActor, int hand, const void* poseKey)
                 g_anchorPos[oh][k] = (float)(g_settleSum[k] / g_settleN);
         }
         Log(">>> WEAPONHAND: pose settled after %u ms (%s) -- freezing from here.",
-            (unsigned)(now - g_wpKeyChanged),
+            (unsigned)elapsed,
             still ? "rig went still" : "ceiling; grab point averaged over the loop");
     }
 
