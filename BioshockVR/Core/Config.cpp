@@ -529,7 +529,27 @@ void Config_Load(const char* iniPath)
     g_cfg.panelTextured = CfgBool("PanelTextured", false);
     g_cfg.panelWidth = CfgFloat("PanelWidth", g_cfg.panelWidth, 0.2f, 4.0f);
     g_cfg.panelDist = CfgFloat("PanelDistance", g_cfg.panelDist, 0.4f, 5.0f);
-    g_cfg.panelBinkTex = CfgIntRange("PanelBinkTex", 0, 0, 8192);
+    {
+        // A list of square video-texture widths, ';' or ',' separated. The
+        // hacking Bink measured 1080 on the GOG build; the commentary tapes'
+        // DC_*.bik has not been measured, so both can be listed. A single
+        // number parses exactly as before.
+        char binkTex[96] = {};
+        CfgStr("PanelBinkTex", "0", binkTex, sizeof(binkTex));
+        g_cfg.panelBinkTex = 0;
+        g_cfg.panelBinkTexCount = 0;
+        for (char* p = strtok(binkTex, ",;");
+             p && g_cfg.panelBinkTexCount < (int)(sizeof(g_cfg.panelBinkTexList) / sizeof(int));
+             p = strtok(nullptr, ",;"))
+        {
+            const int v = atoi(p);
+            if (v > 0)
+            {
+                if (!g_cfg.panelBinkTex) g_cfg.panelBinkTex = v;
+                g_cfg.panelBinkTexList[g_cfg.panelBinkTexCount++] = v;
+            }
+        }
+    }
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
     g_cfg.hideReticle = CfgBool("HideReticle", false);
     g_cfg.reticleTexMax = CfgIntRange("ReticleTexMax", g_cfg.reticleTexMax, 8, 4096);
@@ -834,8 +854,16 @@ void Config_Load(const char* iniPath)
         g_cfg.panelTextured ? "   (panel pages bring their frames and backgrounds)" : "");
     CfgEcho("PanelWorldLock", "%d%s", (int)g_cfg.panelWorldLock,
         g_cfg.panelWorldLock ? "   (panel screens pinned in the world where they open)" : "");
-    CfgEcho("PanelBinkTex", "%d%s", g_cfg.panelBinkTex,
-        g_cfg.panelBinkTex > 0 ? "   (hacking video captured onto the panel)" : "");
+    if (g_cfg.panelBinkTexCount > 0)
+    {
+        char list[96] = {};
+        for (int i = 0; i < g_cfg.panelBinkTexCount; ++i)
+            _snprintf(list + strlen(list), sizeof(list) - strlen(list),
+                "%s%d", i ? "," : "", g_cfg.panelBinkTexList[i]);
+        CfgEcho("PanelBinkTex", "%s   (pre-boundary video of these square sizes is captured onto the panel)", list);
+    }
+    else
+        CfgEcho("PanelBinkTex", "0");
     if (g_cfg.panelWorldLock)
         CfgEcho("Panel", "width %.2f m  distance %.2f m", g_cfg.panelWidth, g_cfg.panelDist);
     CfgEcho("FollowMovies", "'%s'%s", g_cfg.followMovies,
@@ -934,4 +962,14 @@ void Config_Load(const char* iniPath)
         : "(visible during scenes)");
 
     Log("=========================");
+}
+
+bool CfgPanelBinkTexMatch(unsigned w, unsigned h)
+{
+    // The Bink quads measured so far sample a SQUARE texture, so a listed
+    // width only matches when height equals it.
+    if (h != w) return false;
+    for (int i = 0; i < g_cfg.panelBinkTexCount; ++i)
+        if ((unsigned)g_cfg.panelBinkTexList[i] == w) return true;
+    return false;
 }

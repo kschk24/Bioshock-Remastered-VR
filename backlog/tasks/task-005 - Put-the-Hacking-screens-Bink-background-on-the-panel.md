@@ -5,6 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-14 09:28'
+updated_date: '2026-12-14 16:12'
 labels:
   - screens-in-the-world
 dependencies:
@@ -26,6 +27,15 @@ First step is diagnostic and ini-only: move Hacking from the tester's PanelMovie
 - [ ] #2 Hack background on the panel, eye image free of the full-screen video
 - [ ] #3 Other screens unaffected
 <!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-12-14 16:12
+---
+2026-12-14 (resume, Steam Legacy lineage): WIP 53afb37 finished. PanelBinkTex now takes a LIST of square video-texture widths ("1080,512") - single number still works - so the hacking Bink (1080, GOG-measured) and the commentary tapes' unmeasured DC_*.bik can both be captured. Capture mechanism root-caused and complete: pre-boundary Bink draw redirected into the HUD target whenever a panel page is up (not gated on boundary state), backbuffer treated as capture host while a panel page is up (world paused -> no scene votes -> no composite detected), texOk excludes Bink-sized textures, hkDraw rebinds game RTs after the redirected draw. Build passes (build-linux). AC #2/#3 not headset-verified yet: the combined run with vibe/legacy-diag-cycle2 verifies; tester ini needs Hacking in PanelMovies and PanelBinkTex=1080.
+---
+<!-- COMMENTS:END -->
 
 ## Notes
 

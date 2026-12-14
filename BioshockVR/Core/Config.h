@@ -319,9 +319,14 @@ struct VrConfig
     // The Hacking screen's Bink background draws a full-screen quad sampling a
     // square video texture into the scene picture BEFORE the composite
     // boundary, where PanelTextured cannot reach it. While a panel page is up,
-    // a draw sampling a texture of this width (and the same height) is captured
-    // onto the panel instead of the eye. Measured 1080 on the GOG build; 0 = off.
-    int   panelBinkTex    = 0;
+    // a draw sampling a texture of a listed width (and the same height) is
+    // captured onto the panel instead of the eye. Measured 1080 on the GOG
+    // build for the hacking Bink; the commentary tapes' DC_*.bik size is not
+    // measured yet, so the key takes a LIST ("1080,512") and a single number
+    // works as before. 0 / empty = off.
+    int   panelBinkTex      = 0;        // first listed width; 0 = off
+    int   panelBinkTexList[8] = {};     // every listed width
+    int   panelBinkTexCount = 0;
 
     // Read-only. Logs textured full-screen-ish quads with their viewport, once a
     // second, so an effect that covers only part of the view can be identified
@@ -781,6 +786,10 @@ extern VrConfig g_cfg;
 // the startup echo. `iniPath` is retained for the live-tuning writer below.
 // Read-only with respect to the ini except through Cfg_WriteVec3.
 void Config_Load(const char* iniPath);
+
+// True when (w,h) is one of the PanelBinkTex sizes -- i.e. a square video
+// texture the panel should capture instead of letting it hit the eye.
+bool CfgPanelBinkTexMatch(unsigned w, unsigned h);
 
 // Live-tuned values written straight back to the ini, so a grip found in the
 // headset cannot be lost by closing the game. Same "%.2f,%.2f,%.2f" shape the

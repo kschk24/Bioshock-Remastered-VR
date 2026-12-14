@@ -1491,12 +1491,12 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
             // Draws, and the tester still sees the video full-screen, so a
             // second copy on another lane or target is the open suspect. One
             // armed frame of lines; silent otherwise.
-            if (g_cfg.panelBinkTex > 0 && GameState_PanelMovieUp() && srv0 &&
+            if (g_cfg.panelBinkTexCount > 0 && GameState_PanelMovieUp() && srv0 &&
                 (g_boundaryReport || g_structDump))
             {
                 unsigned ww = 0, hh = 0; int wf = 0;
                 LookupDesc(srv0, &ww, &hh, &wf);
-                if (ww == (unsigned)g_cfg.panelBinkTex && hh == ww)
+                if (CfgPanelBinkTexMatch(ww, hh))
                     Log("    >> BINK DRAW: %u%c srv0 %p | rt %p%s%s%s",
                         count, KindSuffix(kind), (void*)srv0, (void*)g_curRT,
                         (g_curRT == g_bbRes) ? " BACKBUFFER" : "",
@@ -1505,19 +1505,20 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                          !(g_hudHost && g_curRT == g_hudHost)) ? " -> captured" : "");
             }
 
-            // HACKING'S BINK BACKGROUND. Measured, 10:34 diagnostic round
-            // (Hacking as an AnchorMovie): while the hack screen is up, its
-            // background video draws a 4-vertex quad sampling a 1080x1080
-            // texture straight onto the BACKBUFFER (the eye image), around the
-            // composite boundary -- PanelTextured only reaches draws on the
-            // host, so the video stayed full-screen in the eye. While a panel
-            // page is up, capture that one draw into the HUD target instead.
+            // BINK BACKGROUNDS (hacking, developer commentary tapes). Measured,
+            // 10:34 diagnostic round (Hacking as an AnchorMovie): while the
+            // screen is up, its background video draws a 4-vertex quad
+            // sampling a square texture (1080x1080 on the GOG build) straight
+            // onto the BACKBUFFER (the eye image), around the composite
+            // boundary -- PanelTextured only reaches draws on the host, so the
+            // video stayed full-screen in the eye. While a panel page is up,
+            // capture that one draw into the HUD target instead.
             // Not gated on boundary state: g_hudHost is set at the frame's
             // composite, which may land before OR after the video draw, and
             // gating on !g_hudHost captured it only on some frames. The host
             // lane itself is excluded -- texOk already captures there.
-            // Scoped by texture size (PanelBinkTex), never by draw count.
-            if (srv0 && g_cfg.panelBinkTex > 0 &&
+            // Scoped by texture size (the PanelBinkTex list), never by count.
+            if (srv0 && g_cfg.panelBinkTexCount > 0 &&
                 GameState_PanelMovieUp() &&
                 g_hudRedirect && g_hudGateOpen &&
                 kind == KIND_DRAW && g_hudRTV && g_hudDSV && !samplesScene &&
@@ -1526,7 +1527,7 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
             {
                 unsigned bw = 0, bh = 0; int bf = 0;
                 LookupDesc(srv0, &bw, &bh, &bf);
-                if (bw == (unsigned)g_cfg.panelBinkTex && bh == bw)
+                if (CfgPanelBinkTexMatch(bw, bh))
                 {
                     if (!g_hudClearedThisFrame &&
                         EnsureHudResources(ctx, g_curW, g_curH, g_curFmt))
@@ -1791,9 +1792,7 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                         }
                         // The Bink background is owned by the PANEL BINK
                         // branch above; do not double-capture it here.
-                        if (texOk && g_cfg.panelBinkTex > 0 &&
-                            td.Width == (unsigned)g_cfg.panelBinkTex &&
-                            td.Height == td.Width)
+                        if (texOk && CfgPanelBinkTexMatch(td.Width, td.Height))
                             texOk = false;
                         // DIAGNOSTIC: log unique SRV sizes of textured draws that
                         // PASS the filter (will be captured). A scene copy that is
