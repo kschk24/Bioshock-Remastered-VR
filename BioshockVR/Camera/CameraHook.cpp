@@ -434,10 +434,16 @@ bool DrawHook_ComposedFrameUp();
 // around in the 3d world and also your hands are frozen which also takes you
 // out". So while the radial is on the HUD panel the head and hands stay live and
 // only game time stands still.
+//
+// The same holds for every PanelMovies screen (vending, the in-game manual):
+// they take the radial's route, interface on the HUD panel in the middle of the
+// view, so they take its live head and hands too. Tester: "vending machines and
+// the whats this menu should get the same treatment".
 bool GameState_RadialPanelUp();   // GameState.cpp
+bool GameState_PanelRouteUp();    // GameState.cpp
 static bool ViewHeldForUi()
 {
-    return (GameState_Paused() && !GameState_RadialPanelUp()) ||
+    return (GameState_Paused() && !GameState_PanelRouteUp()) ||
         DrawHook_ComposedFrameUp();
 }
 
@@ -3077,7 +3083,7 @@ static void __fastcall hkCalcView(void* pThis, void* edx,
             // behind it (see ViewHeldForUi), so the sleeves stay hidden. Tester:
             // "the hand suddenly has the arm model attached, it should just
             // stay hand".
-            const bool pausedForUi = GameState_Paused() && !GameState_RadialPanelUp();
+            const bool pausedForUi = GameState_Paused() && !GameState_PanelRouteUp();
             const bool hide = g_cfg.hideArmSleeves && g_cfg.sixDofHands &&
                 !theater && !inScripted && !pausedForUi;
             ArmHide_Update(handsActor, hide);
