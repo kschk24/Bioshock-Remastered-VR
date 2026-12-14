@@ -316,6 +316,17 @@ struct VrConfig
     // Empty by default.
     char  panelHoldMovies[512] = {};
 
+    // TASK-018. While a PanelHoldMovies page is up, keep the world LIVE
+    // instead of holding a frozen pair. MEASURED (2026-12-14, 19:03-19:13):
+    // the engine still renders the world during a commentary tape and
+    // composites it to the backbuffer, then CLEARS the backbuffer to black
+    // after the composite, before the video quad. On: that clear is skipped
+    // while the hold page is up (hkClearRTV), and the live pair is submitted.
+    // Also skips one post-composite 6-vertex pass that the first snapshot
+    // round blamed -- possibly unneeded, untested alone. Off by default.
+    // docs/modules/hud.md § Fullscreen-video pages.
+    bool  holdLiveWorld = false;
+
     // The weapon/plasmid radial takes the PanelMovies route while it is held
     // over a paused world -- interface on the HUD panel, world in stereo. The
     // radial is not a separate Flash movie, so it cannot be named in that list.

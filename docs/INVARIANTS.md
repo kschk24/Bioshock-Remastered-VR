@@ -28,7 +28,8 @@ handoff disagree, this file wins.
   for 3072×3264 at FOV 110.
 - **D3D11 vtable slots**: `Present` 8 · `DrawIndexed` 12 · `Draw` 13 ·
   `DrawIndexedInstanced` 20 · `DrawInstanced` 21 · `OMSetRenderTargets` 33 ·
-  `OMSetBlendState` 35. **14/15 are `Map`/`Unmap` — never hook them as instanced.**
+  `OMSetBlendState` 35 · `CopySubresourceRegion` 46 · `CopyResource` 47 ·
+  `ClearRenderTargetView` 50. **14/15 are `Map`/`Unmap` — never hook them as instanced.**
 - `MirrorPresentEvery = 0` means **time-based** desktop presentation (~17 ms), not
   "never present". Never presenting measured *worse* (85 Present/s vs 240).
 - Exclusive fullscreen is not an acceptable fix for anything. It snaps the
@@ -741,6 +742,16 @@ is **acquisition order** — see `docs/ENGINE-MAP.md` § *Abilities*.
   data was one the tester was asked to hold *still* so the attachment scan could
   complete, and the gun barely moved in it. A tracking claim was then read out of
   that sample. **A still gun cannot answer whether something tracks the gun.**
+
+### The world behind a fullscreen-video page
+- **"The engine stops rendering the world while a Bink page plays"** — false.
+  F4 dump of the HDR scene target during the commentary tape held the live
+  stage from the current head angle (2026-12-14). The black comes from a
+  backbuffer clear after the composite; see `docs/modules/hud.md` §
+  *Fullscreen-video pages*.
+- **A frozen stereo pair as the background** (the held view) works and is
+  world-locked, but cannot give depth when you lean, moving hands, or coverage
+  past its 100° cone when you turn. Fallback only.
 
 ### Other
 - `TryPassThrough`, loader export patching, 5-byte JMP redirection. Reverted in

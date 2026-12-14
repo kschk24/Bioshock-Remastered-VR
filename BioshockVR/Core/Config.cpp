@@ -520,6 +520,7 @@ void Config_Load(const char* iniPath)
     CfgStr("PanelMovies", "", g_cfg.panelMovies, sizeof(g_cfg.panelMovies));
     CfgStr("PanelHoldMovies", "", g_cfg.panelHoldMovies,
         sizeof(g_cfg.panelHoldMovies));
+    g_cfg.holdLiveWorld = CfgBool("HoldLiveWorld", false);
     g_cfg.radialOnPanel = CfgBool("RadialOnPanel", false);
     g_cfg.radialOnHand = CfgBool("RadialOnHand", false);
     g_cfg.radialHandSize = CfgFloat("RadialHandSize", g_cfg.radialHandSize, 0.05f, 1.0f);
@@ -848,6 +849,9 @@ void Config_Load(const char* iniPath)
     CfgEcho("PanelHoldMovies", "'%s'%s", g_cfg.panelHoldMovies,
         g_cfg.panelHoldMovies[0] ? "   (fullscreen-movie pages: world held"
         " frozen behind the panel)" : "   (none)");
+    CfgEcho("HoldLiveWorld", "%d%s", (int)g_cfg.holdLiveWorld,
+        g_cfg.holdLiveWorld ? "   (hold pages keep the world LIVE: the engine's"
+        " post-composite clear to black is skipped)" : "");
     CfgEcho("RadialOnPanel", "%d%s", (int)g_cfg.radialOnPanel,
         g_cfg.radialOnPanel ? "   (weapon/plasmid radial on the HUD panel, world in stereo)"
         : "");

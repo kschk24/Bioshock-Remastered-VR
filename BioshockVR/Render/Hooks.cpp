@@ -181,6 +181,12 @@ static void* g_drawIndexedAddr = nullptr;
 static void* g_drawAddr = nullptr;
 static void* g_drawIdxInstAddr = nullptr;
 static void* g_omSetRTAddr = nullptr;
+// TASK-018 hunt: ID3D11DeviceContext 46 CopySubresourceRegion, 47 CopyResource,
+// 50 ClearRenderTargetView -- counted from the header like the slots above
+// (45 RSSetScissorRects, 48 UpdateSubresource, 49 CopyStructureCount).
+static void* g_copySubAddr = nullptr;
+static void* g_copyResAddr = nullptr;
+static void* g_clearRtvAddr = nullptr;
 static void* g_drawInstAddr = nullptr;
 static bool  g_drawTried = false;
 
@@ -483,8 +489,10 @@ static HRESULT __stdcall hkPresent(IDXGISwapChain* sc, UINT SyncInterval, UINT F
         if (!g_drawTried)
         {
             g_drawTried = true;
-            DrawHook_Install(g_drawIndexedAddr, g_drawAddr,
-                g_drawIdxInstAddr, g_drawInstAddr, g_omSetRTAddr);
+            if (DrawHook_Install(g_drawIndexedAddr, g_drawAddr,
+                g_drawIdxInstAddr, g_drawInstAddr, g_omSetRTAddr))
+                DrawHook_InstallClearProbe(g_clearRtvAddr, g_copyResAddr,
+                    g_copySubAddr);
         }
     }
 
@@ -913,6 +921,9 @@ static bool GrabVTable(void** outPresent, void** outDrawIndexed, void** outDraw,
     // 32 GSSetSamplers, 33 OMSetRenderTargets, 34 OMSetRenderTargetsAndUAVs,
     // 35 OMSetBlendState.
     *outOMSetRT = ctxVT[33];
+    g_copySubAddr = ctxVT[46];
+    g_copyResAddr = ctxVT[47];
+    g_clearRtvAddr = ctxVT[50];
 
     Log("vtable  Present     = 0x%08X", (unsigned)(uintptr_t)*outPresent);
     Log("vtable  DrawIndexed = 0x%08X", (unsigned)(uintptr_t)*outDrawIndexed);

@@ -47,6 +47,10 @@ bool DrawHook_NoWorldRender();
 // ctxVT[20] == DrawIndexedInstanced,
 // ctxVT[21] == DrawInstanced -- 14/15 are Map/Unmap, do NOT hook those.
 // The last two may be null; that is not fatal.
+// TASK-018: ClearRenderTargetView / CopyResource / CopySubresourceRegion on
+// the backbuffer while a hold page is up. Not fatal if it fails.
+void DrawHook_InstallClearProbe(void* pClearRtv, void* pCopyRes, void* pCopySub);
+
 bool DrawHook_Install(void* pDrawIndexed, void* pDraw,
     void* pDrawIndexedInstanced, void* pDrawInstanced,
     void* pOMSetRenderTargets);

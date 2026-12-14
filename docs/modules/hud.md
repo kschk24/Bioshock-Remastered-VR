@@ -80,6 +80,13 @@ the OpenXR copy, via `DrawHook_HudTextureForSubmit(ctx)`.
 `hq.layerFlags = 0` was a **diagnostic**. Normal blend flags must stay restored.
 Preserve the full D3D11 state save/restore and the per-frame processed guard.
 
+**One scoped exception:** while a `PanelHoldMovies` page is up (the commentary
+tape), the HUD quad goes out with `hq.layerFlags = 0`. The tape's Bink video
+leaves alpha 0 behind, the repair then makes alpha equal brightness, and a dark
+video frame came out mostly see-through (98% of a measured capture was under 10%
+brightness). The video fills the whole capture, so opaque is correct there and
+only there. Everywhere else the blend flags stay as they are.
+
 `HudAlphaFix=0` is not a usable workaround for anything — it makes every other
 interface element noticeably more transparent.
 
@@ -151,6 +158,45 @@ frame. For the composed-frame route that is where the panel shows them anyway.
 - **Fingerprint tooling** — Numpad `*` clears the table, `3` dumps it, `-` steps
   the isolate walker. The dump is the useful one; the walker cannot catch a rare
   short-lived effect (one candidate per press).
+
+## Fullscreen-video pages: the black world behind them (TASK-018)
+
+**Symptom.** A page that plays a Bink video as its Flash `BackgroundMovie` (the
+developer commentary tape, `DeveloperFilmContainer`; the hacking screen is built
+the same way) showed the video on the panel and a **100% black** world behind
+it, where the pause menu shows the live world.
+
+**The cause, measured 2026-12-14.** The engine does **not** stop rendering the
+world. During the tape it renders the world into the HDR scene target, the
+composite writes it to the backbuffer exactly as in the pause menu, and then the
+engine **clears the backbuffer to black** (`ClearRenderTargetView`, colour
+`(0,0,0,1)`) after the composite and before the video's 4-vertex quad. The
+video quad goes to the panel capture, so nothing is drawn over the black.
+
+**The fix.** `HoldLiveWorld=1` (default off): while a `PanelHoldMovies` page is
+up, a backbuffer clear that comes **after** the composite (`g_hudHost` set) is
+skipped in `hkClearRTV`. The live stereo pair is then submitted instead of the
+frozen held pair. Clears before the composite (the ordinary start-of-frame clear)
+pass untouched. Log line: `BB CLEAR: ... AFTER the composite ... SKIPPED`.
+
+The same build also skips one post-composite 6-vertex pass (`HOLD LIVE: skipped
+the fade pass`). That pass was blamed by the first snapshot round, which could
+not see non-draw operations; whether it does anything on its own is untested.
+
+**How it was found, reusable for any "the eye goes black" question:**
+
+1. Dump the HDR scene target (the eye-sized `R11G11B10_FLOAT` render target) on
+   a key press. World in it means the engine renders the world and the loss is
+   downstream. This one picture ruled out "the engine skips the world".
+2. Snapshot the backbuffer (`CopyResource` into a spare texture) before every
+   draw on it after the composite, for one armed frame, and dump them as BMPs.
+   The first black snapshot brackets the culprit between two draws.
+3. If the bracket holds no draw, the culprit is a NON-draw operation. Hook
+   `ClearRenderTargetView` (slot 50), `CopyResource` (47) and
+   `CopySubresourceRegion` (46) and log any that target the backbuffer.
+
+Draw-only snapshots cannot tell a draw from a clear issued right after it.
+That cost one wasted headset cycle here.
 
 ## Sections, and why there is no split
 

@@ -254,7 +254,11 @@ static void DumpHudBmp(ID3D11Texture2D* src, const char* name)
                       d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     const bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM ||
                       d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
-    if (!rgba && !bgra)
+    // The engine's HDR scene target (TASK-018 hunt). Written as clamped linear
+    // values with a 1/2.2 curve -- a diagnostic picture, not a tonemap: the
+    // question it answers is "is the world in there at all".
+    const bool r11 = d.Format == DXGI_FORMAT_R11G11B10_FLOAT;
+    if (!rgba && !bgra && !r11)
     {
         Log(">>> RADIAL DUMP: format %d not handled, skipped", (int)d.Format);
         return;
@@ -307,6 +311,28 @@ static void DumpHudBmp(ID3D11Texture2D* src, const char* name)
             {
                 const uint8_t* p = s + x * 4;
                 uint8_t* o = &row[x * 4];
+                if (r11)
+                {
+                    const uint32_t v = *(const uint32_t*)p;
+                    // 6e5 / 6e5 / 5e5 small floats, no sign bit.
+                    auto f = [](uint32_t bits, int mbits) -> float {
+                        const uint32_t m = bits & ((1u << mbits) - 1u);
+                        const uint32_t e = bits >> mbits;
+                        if (e == 0) return ldexpf((float)m, -14 - mbits);
+                        if (e == 31) return 1.0f;
+                        return ldexpf(1.0f + (float)m / (float)(1u << mbits), (int)e - 15);
+                    };
+                    const float c[3] = { f(v & 0x7FF, 6), f((v >> 11) & 0x7FF, 6),
+                                         f((v >> 22) & 0x3FF, 5) };
+                    uint8_t b8[3];
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        float x01 = c[k] < 0.f ? 0.f : (c[k] > 1.f ? 1.f : c[k]);
+                        b8[k] = (uint8_t)(powf(x01, 1.0f / 2.2f) * 255.0f + 0.5f);
+                    }
+                    o[0] = b8[2]; o[1] = b8[1]; o[2] = b8[0]; o[3] = 255;
+                    continue;
+                }
                 // BMP wants B G R A.
                 o[0] = rgba ? p[2] : p[0];
                 o[1] = p[1];
@@ -984,7 +1010,10 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
             // POSES they were rendered at (see the statics block for why the
             // poses are half the feature). Sampled once per pair here, at the
             // one place the whole pair is atomically in hand.
-            const bool hold = GameState_HoldMovieUp() && g_holdValid;
+            // HoldLiveWorld: the world stays live (DrawHook skips the
+            // engine's fade-to-black), so the live pair is the right one.
+            const bool hold = GameState_HoldMovieUp() && g_holdValid &&
+                !g_cfg.holdLiveWorld;
             static bool s_holdWas = false;
             if (hold != s_holdWas)
             {
