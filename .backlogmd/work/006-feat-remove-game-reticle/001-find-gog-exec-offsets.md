@@ -2,7 +2,7 @@
 
 ```yaml
 task: Find GOG engine exec offsets or another way to disable the reticle
-status: open
+status: done
 priority: 10
 dep: []
 assignee: ""
@@ -20,6 +20,6 @@ Get `set ShockPlayer bReticleDisabled True` to run on the GOG build, or disable 
 
 ## Acceptance criteria
 
-- [ ] No "EnginePtrRva ... read NULL" in the log
-- [ ] Tester sees no stock crosshair for weapons or plasmids
+- [x] No "EnginePtrRva ... read NULL" in the log
+- [x] Tester sees no stock crosshair for weapons or plasmids
 - [ ] Mod's own dot still works

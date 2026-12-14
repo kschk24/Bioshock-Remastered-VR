@@ -2,10 +2,10 @@
 
 ```yaml
 task: Commit hand fixes
-status: open
+status: in-progress
 priority: 30
 dep: ["work/002-fix-hand-bugs/001-headset-test-hand-fixes.md"]
-assignee: ""
+assignee: "claude"
 requiresHumanReview: false
 expiresAt: null
 ```

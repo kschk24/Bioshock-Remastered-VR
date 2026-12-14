@@ -136,3 +136,184 @@ Still broken, next session:
 
 Uncommitted code now also includes: render-target skip in DrawHook `texOk`,
 HudCenterMask (XRSession, banner `THE STOCK RETICLE, CUT OUT`).
+
+## 2026-12-14 — backdrop diagnostic deployed (build 02:31)
+
+Added a deduplicated log of unique SRV0 sizes/formats for textured draws
+that PASS the PanelTextured filter (line `>>> PANEL TEX: captured textured
+draw samples WxH fmt F`, every 3 s per unique size). Goal: identify the plain
+(non-RT) scene copy that slips through the RT check and shows the live view
+inside pause-menu backdrops. After the tester opens the pause menu, grep the
+log for `PANEL TEX: captured` — any entry at or near the eye RT size
+(2750x2850) or a downsample (e.g. 1375x1425) is the culprit; page art should
+be much smaller. Next step once identified: exclude by size/aspect matching
+the eye RT or its downsamples.
+
+## 2026-12-14 — 02:37 test round results (build 02:35 log)
+
+- **Hand fixes verified**: `pose settled after 354-356 ms` (no 4294967295
+  underflow), `skeleton locked` 0.27 s after pawn changed, zero RE-LOCK.
+- **PANEL TEX captured** unique sizes: 64x64, 256x1, 512x512(f65), 768x96,
+  1024x1024, 1920x1080, 2048x2048, 2280x861, **2750x2850 fmt 44**. The
+  2750x2850 fmt 44 is the plain (non-RT) scene copy leaking into panel backdrops
+  — the RT check only caught 2750x2850 fmt 28 (render-target). FIX: exclude
+  textures at/near eye RT size with matching aspect.
+- **RETICLE? probe**: `5-vert draw samples 64x64 fmt 28` on eye during normal
+  play = the stock crosshair. Also `39-vert ... 64x64` (different element, same
+  texture). FIX: skip ≤6-vert draws sampling 64x64 on eye during normal play.
+- **Hacking**: tester moved Hacking to PanelMovies. Bink video
+  (HackingBGbots.bik) draws BEFORE the composite boundary, so PanelTextured
+  (post-boundary only) cannot capture it. Still full-screen. Harder problem.
+- **RadialHandShift**: tester reports health/EVE on left visible, cash on right
+  cut at crop 0.55 → crop centre needs to shift RIGHT. Set to 0.10.
+
+## 2026-12-14 — backdrop size filter + HideReticle + RadialHandShift (build 02:46)
+
+1. **Backdrop fix**: PanelTextured texOk now also excludes textures with both
+   dims >= 50% of eye RT and aspect within 5% of eye aspect. Kills the
+   2750x2850 fmt 44 scene copy. Log: `PANEL TEX: skipped scene copy`.
+2. **HideReticle=1** (new ini, tester ini set): skips ≤6-vert textured draws
+   sampling ReticleTexW×ReticleTexH (64×64) on the eye during normal play.
+   Log: `>>> RETICLE: skipped`. Scoped to !PanelRouteUp.
+3. **RadialHandShift=0.10** in tester ini: shifts hand-radial crop right.
+
+## 2026-12-14 — 02:48 test round + fixes (build 02:54)
+
+Tester feedback from 02:46 build:
+- Backdrop: live view GONE (fix works), but pause backdrop now black not
+  transparent. Acceptable — world shows around the panel in VR.
+- Reticle: STILL VISIBLE despite `RETICLE: skipped 5-vert 64x64` firing. So 64x64
+  is NOT the reticle. Other small 5-vert textures on eye: 87x86, 256x200,
+  256x264. Changed filter to skip ALL ≤6-vert draws sampling textures
+  < ReticleTexMax (256px) on eye during normal play.
+- RadialHandShift 0.10: no visible change. Bumped to 0.25 for a clear signal.
+- Backdrop filter was too wide: 2048x2048 (page art, aspect 1.0) was being
+  skipped because aspect diff 0.035 < 0.05. Tightened to 0.02.
+
+Build 02:54: ReticleTexMax=256 (skip all small), aspect threshold 0.02,
+RadialHandShift=0.25 in tester ini. Hacking Bink video still unfixed (draws
+before composite boundary, PanelTextured cannot reach it).
+
+## 2026-12-14 — 02:58 test round (build 02:54 log)
+
+- Backdrop: live view GONE, black backdrop with art intact. ACCEPTED.
+- Reticle: STILL VISIBLE. Filter skips 64x64 + 87x86 (log confirms) but crosshair
+  persists. Remaining candidates on eye: 5-vert draws sampling 256x264, 256x1,
+  2048x2048. 256x264 escapes the <256 filter (one dim = 264). Try ReticleTexMax=512
+  or target 256x264 directly.
+- RadialHandShift 0.25: NO visible change per tester. Either shift not applied
+  or crop too large to notice. ROOT CAUSE NEEDED: log g_hudScW/H, side_px, cx,
+  ox, oy at quad build time.
+- Hand fixes: VERIFIED again (355 ms settle, 0.27 s lock, no RE-LOCK).
+- HANDOFF written to /tmp/bioshock-vr-handoff-2026-12-14.md for fresh agent.
+
+## 2026-12-14 — root cause: shim ignored imageRect (build 03:08)
+
+- **RadialHandShift / RadialHandCrop never worked on the shim route.** The
+  OpenXR-over-OpenVR shim (`OpenXRShim/src/shim_render.cpp`, quad layers) drew
+  every quad with UVs 0..1 over the WHOLE swapchain and never read
+  `subImage.imageRect`. The mod's crop math was right (echo `shift 0.25`, HUD
+  swapchain 2750x2850 -> crop 1567 px square at x 1183); the runtime threw it
+  away. FIX: shim maps imageRect to UVs (`QuadDraw.u0..v1`), fail closed to the
+  whole image on an empty or out-of-range rect. All other quads (HUD, menu,
+  crosshair dot) send full-extent rects, so they are unchanged.
+  Old shim backed up as `openxr_loader.dll.bak-0254` in the game folder.
+- **Reticle probe** now keyed on (texture, vertex count). The old key showed only
+  the first draw per texture, so a <=6-vert draw sampling the 2048x2048 atlas
+  could hide behind the logged 11-vert one. Diagnostic only, no visual change.
+- Next cycle for the reticle: read the new `RETICLE?` lines, then bisect with
+  `ReticleTexMax` (2049 covers everything except the 2750x2850 composite).
+
+## 2026-12-14 — 03:10 round (build 03:08) + build 03:13
+
+- Shim imageRect fix CONFIRMED: radial on hand now cropped, shift takes effect.
+  Too tight now: weapon name text cut. Not guessing a third number:
+  `DumpRadialHud=1` (new, default-off, diagnostic) writes
+  `logs\radial_hud.bmp` 500 ms after the radial first opens; fit crop from pixels.
+- New reticle probe: persistent <=6-vert textured draws on eye are 5v 2048x2048,
+  5v 512x512 fmt 65, 5v 256x264, 5v and 2v 256x1 (plus transient 64x64, 87x86).
+  Bisect step 1: tester ini `ReticleTexMax=2049` (skips all of them, not the
+  2750x2850 composite). Tester ini backed up as `.bak-0313`.
+
+## 2026-12-14 — 03:15 round (build 03:13) + build 03:18
+
+- **ReticleTexMax=2049 result:** crosshair STILL visible, and letters vanished
+  from text ("Vendin achin", "Pi tol oun"). So the 5-vert 2048x2048 draws are
+  font glyphs, and the crosshair is NOT any <=6-vert textured eye draw. Reverted
+  to 256. Remaining: >6 verts, untextured (then it is in the HUD capture), or
+  drawn before the boundary.
+- **radial_hud.bmp measured** (2750x2850): radial column centre x~1335 (not
+  offset right: the old shift 0.25 was fitted to the shim's full-image bug),
+  label y 555-675, icons y 705-2145, prompt x 945-1710 y 2160-2310; health/EVE
+  bars x 135-630 y 180-540. A square crop tall enough for the label clips the
+  bars, so new `RadialHandCropW` (rect crop, width as fraction of capture
+  height; quad width follows aspect, RadialHandSize is now the height).
+  Tester ini: Crop 0.65, CropW 0.35, Shift -0.015, Size 0.30 (backup `.bak-0318`).
+- New one-shot `logs\hud_play.bmp` after 10 s of ordinary play (same
+  DumpRadialHud switch): shows whether the crosshair is in the HUD capture,
+  off-centre, which would explain why the centred HudCenterMask missed it.
+
+## HANDOFF — 2026-12-14 03:20 (resume here)
+
+**State:** build 03:18 deployed (BioshockVR.dll sha1 `d4393e16...`, shim
+`af06ade6...`), tester ini set, game closed. Tester has NOT run it yet (resumes
+next day). Branch `feat/radial-on-panel`, all uncommitted.
+
+**Uncommitted code this session:**
+- `OpenXRShim/src/shim.h`, `shim_main.cpp`, `shim_render.cpp`: quad layers honour
+  `subImage.imageRect` (`QuadDraw.u0..v1`), fail closed to whole image. CONFIRMED
+  in headset (crop took effect).
+- `BioshockVR/Hud/DrawHook.cpp`: `RETICLE?` probe keyed on (texture, vert count).
+- `BioshockVR/Render/XRSession.cpp`: `DumpHudBmp()` (banner `RADIAL HUD DUMP`),
+  one-shot `logs\radial_hud.bmp` (500 ms after radial opens) and
+  `logs\hud_play.bmp` (after 10 s of ordinary play); rect crop for hand radial
+  (`RadialHandCropW`, size = height, width follows aspect).
+- `Config.h/.cpp`: `DumpRadialHud` (default 0), `RadialHandCropW` (default 0 =
+  square). `dist/BioshockVR.ini` documents both.
+- Game folder backups: `openxr_loader.dll.bak-0254`, `BioshockVR.ini.bak-0313`,
+  `.bak-0318`.
+
+**Tester ini now:** `HideReticle=1 ReticleTexMax=256 DumpRadialHud=1
+RadialHandSize=0.30 RadialHandCrop=0.65 RadialHandCropW=0.35
+RadialHandShift=-0.015 HudCenterMask=0`.
+
+**Asked of tester:** play 15 s normally (no menus), open weapon radial, open
+plasmid radial, quit. Report: weapon name complete? bars gone? size OK?
+
+**After the run:**
+1. Check stamp `Dec 14 2026 03:18` in `dllmain build`.
+2. Convert `logs\hud_play.bmp` (scratch python+PIL, composite over grey, 250 px
+   grid, downscale 3x) and look for the crosshair. If present: note its pixel
+   position, and remove it from the capture there (HudCenterMask is centred
+   at 1375x1425; capture is offset, so a positioned mask may be the fix). If
+   ABSENT: crosshair is drawn on the eye as a >6-vert textured draw or before
+   the composite boundary; next probe = F3 boundary report / pre-boundary draws.
+3. Look at the fresh `radial_hud.bmp` for the plasmid radial too, if the tester
+   opened it first (dump fires once per session, on whichever radial opens first).
+4. Once crop is accepted: set `DumpRadialHud=0` in tester ini.
+
+**Still open:** #3 Hacking Bink background (pre-boundary draw, untouched), #4
+pause backdrop black (low priority, accepted).
+
+## 2026-12-14 — 09:44 round (build 03:18): crop accepted, crosshair ruled out of HUD capture
+
+- **Weapon hand radial LOOKED GOOD** (tester's words) with the 03:18 rect crop
+  (Crop 0.65 / CropW 0.35 / Shift -0.015 / Size 0.30). Plasmid radial still
+  untestable (no second plasmid yet) — task 003 stays blocked on game progress.
+- **hud_play.bmp analysed** (10 s of ordinary play, 2750x2850): centre 500x500
+  pure black; bright content only top-left (bars) and bottom-left (prompts).
+  **The stock crosshair is NOT in the HUD capture.** So HudCenterMask/positional
+  masks can never remove it; it is a >6-vert textured draw on the eye image or
+  drawn before the composite boundary. Reticle hunt continues under item 006;
+  probe next: boundary report / pre-boundary draws, or bisect by vertex count
+  (persistent candidates this round: 7v/9v 256x1, 23v/83v 2048x2048,
+  35v 512x512 fmt 65).
+- **Hand fixes verified again**: settle 354-362 ms, skeleton lock 0.29 s after
+  pawn change, zero RE-LOCK.
+- **DumpRadialHud=0** set in tester ini (backup `.bak-0950`); dumps off until
+  the plasmid radial test needs them.
+
+Task 001 acceptance: all four criteria verified across the 02:20 round (map,
+pause, vending, manual pinned, usable, live; crosshair dot hidden behind them)
+and this round (log lines present). Backdrop black accepted; Hacking Bink
+background still full screen (tracked separately, see 02:37 notes).

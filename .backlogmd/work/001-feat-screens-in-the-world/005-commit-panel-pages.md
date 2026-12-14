@@ -2,10 +2,10 @@
 
 ```yaml
 task: Commit panel pages, PanelTextured and crosshair hide
-status: open
+status: in-progress
 priority: 50
 dep: ["work/001-feat-screens-in-the-world/001-headset-test-pinned-panel-pages.md"]
-assignee: ""
+assignee: "claude"
 requiresHumanReview: false
 expiresAt: null
 ```

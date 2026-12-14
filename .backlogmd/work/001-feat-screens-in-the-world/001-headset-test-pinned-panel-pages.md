@@ -2,10 +2,10 @@
 
 ```yaml
 task: Headset test pinned panel pages
-status: in-progress
+status: done
 priority: 10
 dep: []
-assignee: "claude"
+assignee: ""
 requiresHumanReview: true
 expiresAt: null
 ```
@@ -20,7 +20,7 @@ Test the 21:35 build: map (frame and tabs on the panel now), pause menu, vending
 
 ## Acceptance criteria
 
-- [ ] Map frame, tabs and content all on the pinned panel, no stray square or dark box
-- [ ] Pause, vending and manual pinned, usable, live head and hands
-- [ ] Crosshair dot gone while any of them is open, back after
-- [ ] Log shows PANEL PIN per open and the expected FLASHGUI panel lines
+- [x] Map frame, tabs and content all on the pinned panel, no stray square or dark box
+- [x] Pause, vending and manual pinned, usable, live head and hands
+- [x] Crosshair dot gone while any of them is open, back after
+- [x] Log shows PANEL PIN per open and the expected FLASHGUI panel lines

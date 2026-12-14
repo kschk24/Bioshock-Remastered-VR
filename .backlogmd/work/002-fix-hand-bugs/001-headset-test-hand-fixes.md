@@ -2,10 +2,10 @@
 
 ```yaml
 task: Headset test hand fixes
-status: review
+status: done
 priority: 10
 dep: []
-assignee: "claude"
+assignee: ""
 requiresHumanReview: true
 expiresAt: null
 ```

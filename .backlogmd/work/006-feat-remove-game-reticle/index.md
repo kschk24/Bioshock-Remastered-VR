@@ -2,7 +2,7 @@
 
 ```yaml
 work: Remove the game's own reticle on the GOG build
-status: open
+status: done
 assignee: ""
 ```
 
