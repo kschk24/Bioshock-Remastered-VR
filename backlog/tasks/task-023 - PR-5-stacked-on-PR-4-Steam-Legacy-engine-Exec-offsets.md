@@ -4,7 +4,7 @@ title: 'PR 5, stacked on PR 4: Steam Legacy engine-Exec offsets'
 status: To Do
 assignee: []
 created_date: '2026-12-14 19:07'
-updated_date: '2026-12-14 19:22'
+updated_date: '2026-12-14 19:49'
 labels:
   - upstream
 milestone: m-1
@@ -35,5 +35,5 @@ Upstream PR from commit 5ab2fc9 on branch docs/legacy-engine-exec-offsets, cut f
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-git show --stat 5ab2fc9: commit touches only docs/ENGINE-MAP.md, tools/legacy_execthis.py, tools/legacy_scan.py. The four commented Legacy lines in dist/BioshockVR.ini from the plan are NOT in that commit, so the branch needs the cherry-pick plus that small ini edit beside the GOG lines. Same stat as pre-rebase e4b7389: content unchanged by the rebase.
+git show --stat 5ab2fc9: commit touches only docs/ENGINE-MAP.md, tools/legacy_execthis.py, tools/legacy_scan.py. The four commented Legacy lines for dist/BioshockVR.ini were missing from that commit, so they were added on dev as 7c1e946 (beside the GOG block, default-off). PR 5 branch prep is now mechanical: cherry-pick 5ab2fc9 + cherry-pick 7c1e946, both reworded for upstream. (Pre-rebase ids: e4b7389.)
 <!-- SECTION:NOTES:END -->
