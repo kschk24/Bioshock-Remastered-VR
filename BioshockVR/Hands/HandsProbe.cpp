@@ -223,6 +223,9 @@ static void* g_pawn = nullptr;
 static void* g_hands = nullptr;
 static int   g_calls = 0;
 static int   g_retry = 0;
+static float g_lastCam[3] = { 0.f, 0.f, 0.f };   // re-lock jump reference
+static bool  g_haveLastCam = false;
+static bool  g_firstTried = false;                 // first lock attempt this level
 
 static const size_t kPtrScan = 0x1000;  // controller: how far to look for pointers
 static const size_t kObjScan = 0x400;   // how far into a target to look
@@ -2032,9 +2035,12 @@ void HandsProbe_Observe(void* playerController,
     {
         // FIRST attempt goes straight through. The old code made it pay the
         // retry interval too, doubling the wait on every level load for nothing.
-        static bool tried = false;
-        if (tried && ++g_retry < g_cfg.handsRetryCalls) return;
-        tried = true;
+        // FIRST PER LEVEL, not per process: as a function static this was set
+        // once and never cleared, so every load after the first paid the whole
+        // retry interval (3.7 s and 4.7 s measured) with the game's unhidden,
+        // untracked arms on screen. HandsProbe_Reset() clears it now.
+        if (g_firstTried && ++g_retry < g_cfg.handsRetryCalls) return;
+        g_firstTried = true;
         g_retry = 0;
         FindLocationAndPawn(playerController, camLoc);
         return;
@@ -2113,19 +2119,26 @@ void HandsProbe_Observe(void* playerController,
     // readability test never fires. Two triggers, either one re-locks:
     //   (1) the camera teleports a long way in one step (load / respawn);
     //   (2) the hands actor drifts off the camera (we hold a dead object).
+    //
+    // The camera reference is FILE scope so HandsProbe_Reset() can clear it. As
+    // a function static it survived the pawn change, so the first frame after a
+    // fresh lock on the NEW level measured the jump from the OLD level's camera
+    // (7715 cm) and dropped the hands it had just found -- 10 ms after locking
+    // them, the right ones, then waited out a whole retry before locking the
+    // same actor again. Seven seconds of the game's own unhidden, untracked
+    // arms after every level change. Reported: "right after the loading screen
+    // i spawned with the full arm models, which dont move".
     {
-        static float lastCam[3] = { 0.f, 0.f, 0.f };
-        static bool  haveLastCam = false;
         double jump = 0.0;
-        if (haveLastCam)
+        if (g_haveLastCam)
         {
-            const double dx = (double)camLoc[0] - lastCam[0];
-            const double dy = (double)camLoc[1] - lastCam[1];
-            const double dz = (double)camLoc[2] - lastCam[2];
+            const double dx = (double)camLoc[0] - g_lastCam[0];
+            const double dy = (double)camLoc[1] - g_lastCam[1];
+            const double dz = (double)camLoc[2] - g_lastCam[2];
             jump = sqrt(dx * dx + dy * dy + dz * dz);
         }
-        lastCam[0] = camLoc[0]; lastCam[1] = camLoc[1]; lastCam[2] = camLoc[2];
-        haveLastCam = true;
+        g_lastCam[0] = camLoc[0]; g_lastCam[1] = camLoc[1]; g_lastCam[2] = camLoc[2];
+        g_haveLastCam = true;
 
         const size_t po = (g_cfg.handsPosOff > 0) ? (size_t)g_cfg.handsPosOff : g_locOff;
         double d = -1.0;
@@ -2173,4 +2186,6 @@ void HandsProbe_Reset()
     g_nKidCand = 0;
     g_calls = 0;
     g_retry = 0;
+    g_haveLastCam = false;      // a new level is not a camera jump
+    g_firstTried = false;       // and its first lock attempt goes straight through
 }
