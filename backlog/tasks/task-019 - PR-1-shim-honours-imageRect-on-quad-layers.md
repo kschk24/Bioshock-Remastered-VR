@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@kschi'
 created_date: '2026-12-14 19:03'
-updated_date: '2026-12-14 20:15'
+updated_date: '2026-12-14 21:05'
 labels:
   - upstream
 milestone: m-1
@@ -29,3 +29,9 @@ Upstream PR from commit 77ee3b9 on branch fix/shim-quad-imagerect. The OpenXR sp
 - [x] #3 Applies cleanly, builds with tools/build-linux.sh, diff touches only shim.h, shim_main.cpp, shim_render.cpp
 - [ ] #4 PR text reviewed by tester; pushed and opened only after their yes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+PR text draft in backlog doc-001 (guides). NOT approved by tester; do not push/open until their yes.
+<!-- SECTION:NOTES:END -->

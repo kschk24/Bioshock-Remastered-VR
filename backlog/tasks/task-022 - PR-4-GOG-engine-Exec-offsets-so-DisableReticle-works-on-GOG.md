@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@kschi'
 created_date: '2026-12-14 19:03'
-updated_date: '2026-12-14 20:15'
+updated_date: '2026-12-14 21:05'
 labels:
   - upstream
 milestone: m-1
@@ -29,3 +29,9 @@ Upstream PR from commit 1beb86e on branch docs/gog-engine-exec-offsets. Upstream
 - [x] #3 Applies cleanly, builds with tools/build-linux.sh, diff touches only docs/ENGINE-MAP.md and dist/BioshockVR.ini
 - [ ] #4 PR text reviewed by tester; pushed and opened only after their yes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+PR text draft in backlog doc-001 (guides). NOT approved by tester; do not push/open until their yes.
+<!-- SECTION:NOTES:END -->
