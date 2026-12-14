@@ -523,6 +523,7 @@ void Config_Load(const char* iniPath)
     g_cfg.radialHandSide = CfgFloat("RadialHandSide", g_cfg.radialHandSide, -0.5f, 0.5f);
     g_cfg.radialHandUp = CfgFloat("RadialHandUp", g_cfg.radialHandUp, -0.5f, 0.5f);
     g_cfg.panelWorldLock = CfgBool("PanelWorldLock", false);
+    g_cfg.panelTextured = CfgBool("PanelTextured", false);
     g_cfg.panelWidth = CfgFloat("PanelWidth", g_cfg.panelWidth, 0.2f, 4.0f);
     g_cfg.panelDist = CfgFloat("PanelDistance", g_cfg.panelDist, 0.4f, 5.0f);
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
@@ -820,6 +821,8 @@ void Config_Load(const char* iniPath)
         CfgEcho("RadialHand", "size %.2f m  crop %.2f  side %.2f m  up %.2f m",
             g_cfg.radialHandSize, g_cfg.radialHandCrop,
             g_cfg.radialHandSide, g_cfg.radialHandUp);
+    CfgEcho("PanelTextured", "%d%s", (int)g_cfg.panelTextured,
+        g_cfg.panelTextured ? "   (panel pages bring their frames and backgrounds)" : "");
     CfgEcho("PanelWorldLock", "%d%s", (int)g_cfg.panelWorldLock,
         g_cfg.panelWorldLock ? "   (panel screens pinned in the world where they open)" : "");
     if (g_cfg.panelWorldLock)

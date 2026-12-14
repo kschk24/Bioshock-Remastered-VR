@@ -1490,9 +1490,98 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                 // different reason -- see DrawHook_ComposedFrameUp(). Two terms
                 // rather than one merged predicate, so each keeps its own why
                 // here at the site that reads it.
+                //
+                // PanelTextured: a PanelMovies page (map, pause, vending) draws
+                // its frame, tabs and backgrounds as TEXTURED GameSWF bitmaps.
+                // Under the rule above only its vector parts reached the panel
+                // and the frame stayed in the eye image, full screen. Tester,
+                // on the map: the map "showed like intended, but the background
+                // ... didnt change and showed fixed fullscreen". While a named
+                // panel page is up, textured draws are captured too. Scoped to
+                // GameState_PanelMovieUp() -- never the radial, never ordinary
+                // play -- so the square rule stands everywhere it was measured.
+                //
+                // BUT NOT A DRAW THAT SAMPLES A RENDER TARGET. The pages' dimmed
+                // backdrop samples a copy of the rendered world; captured, it put
+                // a squashed, moving slice of the view on the panel. Tester: "a
+                // small slice of transparent background behind the menu ... shows
+                // a different, weirdly distorted part of the view". The page art
+                // (frame, tabs, buttons) is plain textures with no render-target
+                // binding, so that one flag separates them.
+                bool texOk = PSSrv0Res(ctx) == nullptr;
+                if (!texOk && g_cfg.panelTextured && GameState_PanelMovieUp())
+                {
+                    ID3D11Texture2D* t2 = nullptr;
+                    ID3D11Resource* r0 = PSSrv0Res(ctx);
+                    if (r0 && SUCCEEDED(r0->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&t2)) && t2)
+                    {
+                        D3D11_TEXTURE2D_DESC td = {};
+                        t2->GetDesc(&td);
+                        t2->Release();
+                        texOk = (td.BindFlags & D3D11_BIND_RENDER_TARGET) == 0;
+                        static DWORD lastTexLog = 0;
+                        const DWORD nowT = GetTickCount();
+                        if (!texOk && nowT - lastTexLog >= 2000)
+                        {
+                            lastTexLog = nowT;
+                            Log(">>> PANEL TEX: skipped render-target sample %ux%u fmt %u",
+                                td.Width, td.Height, (unsigned)td.Format);
+                        }
+                        // ALSO NOT A PLAIN COPY OF THE EYE-SIZED SCENE. The RT
+                        // check above catches render-target copies; the game also
+                        // samples a non-RT texture at the eye RT size (measured
+                        // 2750x2850 fmt 44), which slips through. Exclude any
+                        // texture at or near the current RT dimensions with an
+                        // aspect within 2% of the eye's -- page art like 2048x2048
+                        // (aspect 1.0 vs eye 0.965) must NOT match.
+                        if (texOk && g_curW >= 1024 && g_curH >= 1024)
+                        {
+                            const float eyeAspect = (float)g_curW / (float)g_curH;
+                            const float texAspect = (float)td.Width / (float)td.Height;
+                            const bool eyeSized =
+                                td.Width >= g_curW * 0.5f && td.Height >= g_curH * 0.5f &&
+                                fabsf(texAspect - eyeAspect) < 0.02f;
+                            if (eyeSized)
+                            {
+                                texOk = false;
+                                if (nowT - lastTexLog >= 2000)
+                                {
+                                    lastTexLog = nowT;
+                                    Log(">>> PANEL TEX: skipped scene copy %ux%u fmt %u (eye %ux%u)",
+                                        td.Width, td.Height, (unsigned)td.Format,
+                                        g_curW, g_curH);
+                                }
+                            }
+                        }
+                        // DIAGNOSTIC: log unique SRV sizes of textured draws that
+                        // PASS the filter (will be captured). A scene copy that is
+                        // a plain texture (not an RT) slips through the RT check
+                        // above; its size will match the eye RT or a downsample.
+                        if (texOk)
+                        {
+                            struct TexSig { unsigned w, h, fmt; DWORD last; };
+                            static TexSig s_texSeen[24] = {};
+                            static int s_texN = 0;
+                            const DWORD nowT2 = GetTickCount();
+                            TexSig* slot = nullptr;
+                            for (int i = 0; i < s_texN; ++i)
+                                if (s_texSeen[i].w == td.Width && s_texSeen[i].h == td.Height &&
+                                    s_texSeen[i].fmt == (unsigned)td.Format)
+                                { slot = &s_texSeen[i]; break; }
+                            if (!slot && s_texN < 24) slot = &s_texSeen[s_texN++];
+                            if (slot && (slot->last == 0 || nowT2 - slot->last >= 3000))
+                            {
+                                slot->w = td.Width; slot->h = td.Height;
+                                slot->fmt = (unsigned)td.Format; slot->last = nowT2;
+                                Log(">>> PANEL TEX: captured textured draw samples %ux%u fmt %u",
+                                    td.Width, td.Height, (unsigned)td.Format);
+                            }
+                        }
+                    }
+                }
                 if (g_hudRedirect && g_hudGateOpen && g_hudClearedThisFrame &&
                     !GameState_SceneMovieUp() && !DrawHook_ComposedFrameUp() &&
-                    PSSrv0Res(ctx) == nullptr &&
+                    texOk &&
                     kind == KIND_DRAW && g_hudRTV && g_hudDSV)
                 {
                     // Which depth-stencil the captured draws see. MEASURED: the

@@ -307,6 +307,7 @@ struct VrConfig
     // around the room. Width and distance in metres. Off = the head-locked HUD
     // quad at HudWidthDeg, which for a full-screen page is bigger than the view.
     bool  panelWorldLock  = false;
+    bool  panelTextured   = false;   // capture textured draws on a panel page
     float panelWidth      = 1.0f;
     float panelDist       = 1.4f;
 
