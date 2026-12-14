@@ -1,3 +1,37 @@
+---
+id: TASK-001
+title: Headset test pinned panel pages
+status: Done
+assignee: []
+created_date: '2026-12-14 09:28'
+updated_date: '2026-12-14 09:29'
+labels:
+  - screens-in-the-world
+dependencies: []
+ordinal: 1000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Test the 21:35 build: map (frame and tabs on the panel now), pause menu, vending machine, in-game manual, all pinned in the room with a live view; crosshair dot hidden behind them.
+
+Item context (Screens in the world): move the game's screens (radial, map, pause, vending, in-game manual) out of the flat full-screen picture onto panels in the 3D world, with a live view behind them. Radial on panel and hand radial are committed; pinned panel pages, PanelTextured and the hidden crosshair dot are built, tested and committed.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 Map frame, tabs and content all on the pinned panel, no stray square or dark box
+- [x] #2 Pause, vending and manual pinned, usable, live head and hands
+- [x] #3 Crosshair dot gone while any of them is open, back after
+- [x] #4 Log shows PANEL PIN per open and the expected FLASHGUI panel lines
+<!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-12-14 09:29
+---
 ## 2026-12-13 — HANDOFF (session context for whoever picks this up)
 
 Read `AGENTS.md`, `CONTEXT.md`, `CLAUDE.md` first. Talk to the tester (repo
@@ -317,3 +351,5 @@ Task 001 acceptance: all four criteria verified across the 02:20 round (map,
 pause, vending, manual pinned, usable, live; crosshair dot hidden behind them)
 and this round (log lines present). Backdrop black accepted; Hacking Bink
 background still full screen (tracked separately, see 02:37 notes).
+---
+<!-- COMMENTS:END -->

@@ -38,7 +38,8 @@ world, without the world disappearing behind them. In order of arrival:
 Every feature ships default-off in `dist/BioshockVR.ini` (upstream rule) and is
 switched on in the tester's own ini.
 
-Open and planned work lives in `.backlogmd/work/`. The design history of
+Open and planned work lives in `backlog/` (Backlog.md CLI; see the
+Backlog.md Workflow section below). The design history of
 items 1 to 3 is `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 
 ## Linux workflow
@@ -90,3 +91,26 @@ Facts learned the hard way in this fork:
 Conventional commits, caveman style, author email from the repo owner's git
 config, ending with the `Co-Authored-By` trailer. One feature per commit,
 after its headset cycle passed.
+
+<!-- BACKLOG.MD GUIDELINES START -->
+<CRITICAL_INSTRUCTION>
+
+## Backlog.md Workflow
+
+This project uses Backlog.md for task and project management.
+
+**For every user request in this project, run `backlog instructions overview` before answering or taking action.**
+
+Use the overview to decide whether to search, read, create, or update Backlog tasks.
+
+Use the detailed guides when needed:
+- `backlog instructions task-creation` for creating or splitting tasks
+- `backlog instructions task-execution` for planning and implementation workflow
+- `backlog instructions task-finalization` for completion and handoff
+
+Use `backlog <command> --help` before running unfamiliar commands. Help shows options, fields, and examples.
+
+Do not edit Backlog task, draft, document, decision, or milestone markdown files directly. Use the `backlog` CLI so metadata, relationships, and history stay consistent.
+
+</CRITICAL_INSTRUCTION>
+<!-- BACKLOG.MD GUIDELINES END -->

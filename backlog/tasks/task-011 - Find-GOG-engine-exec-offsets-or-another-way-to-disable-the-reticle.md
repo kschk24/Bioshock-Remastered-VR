@@ -1,3 +1,36 @@
+---
+id: TASK-011
+title: Find GOG engine exec offsets or another way to disable the reticle
+status: Done
+assignee: []
+created_date: '2026-12-14 09:29'
+updated_date: '2026-12-14 09:29'
+labels:
+  - remove-game-reticle
+dependencies: []
+ordinal: 11000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Get 'set ShockPlayer bReticleDisabled True' to run on the GOG build, or disable the reticle another way. Prefer an ini-only fix (option a).
+
+Item context: the stock BioShock crosshair (weapons and plasmids) still shows in the middle of the HUD. DisableReticle=1 runs the set command through UGameEngine::Exec, but on the GOG build the configured EnginePtrRva read NULL, so the command never ran. See docs/modules/gamestate.md (EngineExec), docs/ENGINE-MAP.md and the engine-offset skill before touching offsets. GOG BioshockHD.exe ChangeNumber 122872 (Oct 2017). Fail closed.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 No "EnginePtrRva ... read NULL" in the log
+- [x] #2 Tester sees no stock crosshair for weapons or plasmids
+- [ ] #3 Mod's own dot still works
+<!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-12-14 09:29
+---
 ## 2026-12-14 — GOG RVAs derived by static analysis, ini set, awaiting headset run
 
 Method (offline, no headset, tools: objdump + plain python PE parse; scratch in
@@ -59,3 +92,5 @@ up). Size: item 001 task 002 territory (PanelWidth/PanelDistance, ini-only).
   too-large patch of small eye draws around the centre. Crosshair stays gone via
   `bReticleDisabled`; next run should also confirm no residual cutout and that
   the mod's own white dot still works.
+---
+<!-- COMMENTS:END -->
