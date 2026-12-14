@@ -166,6 +166,7 @@ struct QuadDraw
     float sx, sy;              // metres
     int   viewSpace;           // 1 = head-locked (VIEW), 0 = world (LOCAL)
     int   blend;               // 0 opaque, 1 src-alpha (unpremult), 2 premult
+    float u0, v0, u1, v1;      // subImage.imageRect as UVs (0,0,1,1 = whole image)
 };
 
 bool Render_Init();            // lazy, needs g_st.dev

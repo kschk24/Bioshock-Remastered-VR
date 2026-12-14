@@ -865,6 +865,25 @@ SHIM_EXPORT XRAPI_ATTR XrResult XRAPI_CALL xrEndFrame(
             q.sx = ql->size.width;
             q.sy = ql->size.height;
             q.viewSpace = (sp && sp->kind == SPACE_REF_VIEW) ? 1 : 0;
+            // SUB-IMAGE. A real runtime maps only imageRect onto the quad. This
+            // shim used to draw the whole swapchain regardless, so the hand
+            // radial's crop (RadialHandCrop / RadialHandShift) never reached
+            // the headset: the tester saw no change at any shift value. Fail
+            // closed to the whole image on an empty or out-of-range rect.
+            q.u0 = 0.f; q.v0 = 0.f; q.u1 = 1.f; q.v1 = 1.f;
+            {
+                const XrRect2Di& r = ql->subImage.imageRect;
+                if (sc->w && sc->h && r.extent.width > 0 && r.extent.height > 0 &&
+                    r.offset.x >= 0 && r.offset.y >= 0 &&
+                    (uint32_t)(r.offset.x + r.extent.width) <= sc->w &&
+                    (uint32_t)(r.offset.y + r.extent.height) <= sc->h)
+                {
+                    q.u0 = (float)r.offset.x / (float)sc->w;
+                    q.v0 = (float)r.offset.y / (float)sc->h;
+                    q.u1 = (float)(r.offset.x + r.extent.width) / (float)sc->w;
+                    q.v1 = (float)(r.offset.y + r.extent.height) / (float)sc->h;
+                }
+            }
             // The menu quad ships NO blend flags (opaque); crosshair and HUD
             // ship SOURCE_ALPHA | UNPREMULTIPLIED. Honor them exactly.
             if (ql->layerFlags & XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT)

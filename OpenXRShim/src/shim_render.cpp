@@ -344,7 +344,7 @@ void Render_CompositeAndSubmit(const ProjDrawView* proj, const QuadDraw* quads, 
             };
             float world[4][3];
             for (int i = 0; i < 4; ++i) M34_XformPoint(qm, local[i], world[i]);
-            const float uvs[4][2] = { {0,0},{1,0},{0,1},{1,1} };
+            const float uvs[4][2] = { {q.u0,q.v0},{q.u1,q.v0},{q.u0,q.v1},{q.u1,q.v1} };
             ID3D11BlendState* bs = (q.blend == 1) ? g_blendAlpha
                                  : (q.blend == 2) ? g_blendPremult : g_blendOff;
             c->OMSetBlendState(bs, nullptr, 0xFFFFFFFF);
