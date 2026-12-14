@@ -472,6 +472,29 @@ Open on alternate builds: the GOG delta signature (needs shortening or
 rederiving) and Steam-specific `EnginePtrRva`/`EngineVtableRva`, which is why the
 engine-Exec reticle disable fails on Epic and GOG.
 
+## The engine-Exec chain on GOG (static, 2026-12-14)
+
+Derived offline from the shipped GOG `BioshockHD.exe` (21,700,512 bytes,
+preferred base `0x10900000`, ChangeNumber 122872). Not yet headset-verified;
+every failure mode fails closed (`ResolveExecThis` logs and does nothing).
+
+| Ini key | GOG RVA | Provenance |
+|---|---:|---|
+| `EnginePtrRva` | `0x12F1424` | BSS global `0x11BF1424`: the ONLY store is `mov %esi,0x11BF1424` at RVA `0x607872`, right after `StaticConstructObject`-style factory `0x4D8BDD0` on the class loaded from `ini:Engine.Engine.GameEngine`, immediately followed by a virtual `Init` call (slot `0xEC`) on the stored object. Read 203 times in `.text` with vtable dispatch on the result. `Default.ini` says `GameEngine=Engine.GameEngine`, so the runtime class is the native `UGameEngine`, not a script subclass. |
+| `EngineVtableRva` | `0xDB97F4` | The primary vtable written by the constructor at `[this]` (three ctor/dtor sites write `0x116B97F4`); the MSVC RTTI Complete Object Locator immediately before it (`0xE16B34`) decodes to `.?AVUGameEngine@@` with `offset = 0`. |
+| `EngineExecRva` | `0x2C67B0` | `UGameEngine::Exec`: contains the pushes of the wide strings `L"OPEN"`, `L"SERVERTRAVEL"`, `L"QUIT"`; sole slot of the FExec secondary vtable at `0xDB97E8`. `L"SET"`/`L"GET"` live in the Super handler (`UEngine::Exec`, RVA `0x486120`), reached by the normal `Super::Exec` chain. |
+| `EngineExecThis` | `0x40` | Two independent confirmations: the FExec COL (`0xE16B20`) decodes to `.?AVUGameEngine@@` with `offset = 0x40`, and every constructor site writes the secondary vtable at `[this+0x40]`. |
+
+Anchor chain, in case a GOG update moves things: the wide string `L"SERVERTRAVEL"`
+(`0x116B7D3C`, unique in `.rdata`) is pushed exactly once in `.text` → that code
+lives in `UGameEngine::Exec`; a search for a DWORD pointing at the function
+finds its single vtable slot → the vtable and its RTTI COLs; the constructor
+sites that write those vtables lead to the class bootstrap (`L"GameEngine"`,
+`L"Engine"`, UClass global `0x11BD265C`, InternalCtor stored at UClass+`0x570`)
+and to the engine creation call site that stores `GEngine`. The RTTI type
+descriptors are VA-based here (not RVA-based as in standard MSVC COLs), which
+is why `pType` fields read as `0x11A…` values.
+
 ## The native lookup table
 
 How UE2 registers its native functions on this build, and the anchor M3-S1 uses.
