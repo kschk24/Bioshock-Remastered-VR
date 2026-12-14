@@ -297,8 +297,12 @@ struct VrConfig
     // head. The HUD capture is the whole screen, so only a centred square of it
     // (radialHandCrop, fraction of its height) goes on the hand. Off by default.
     bool  radialOnHand    = false;
-    float radialHandSize  = 0.25f;   // metres, the square's side
+    float radialHandSize  = 0.25f;   // metres, the quad's height
     float radialHandCrop  = 0.70f;   // fraction of the capture height
+    float radialHandCropW = 0.0f;    // crop width, fraction of the capture
+                                      // HEIGHT; 0 = square (same as Crop)
+    float radialHandShift = 0.0f;    // fraction of capture width to shift the
+                                      // crop centre horizontally (+ = right)
     float radialHandSide  = 0.12f;   // metres toward the other hand
     float radialHandUp    = 0.05f;   // metres above the grip point
 

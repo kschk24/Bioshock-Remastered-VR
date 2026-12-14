@@ -1276,11 +1276,37 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                             hq.space = g_space;
                             hq.pose.orientation = { 0.f, sinf(th * 0.5f), 0.f, cosf(th * 0.5f) };
                             hq.pose.position = { px, py, pz };
-                            const int32_t side_px = (int32_t)(g_cfg.radialHandCrop * (float)g_hudScH);
-                            hq.subImage.imageRect.offset = { ((int32_t)g_hudScW - side_px) / 2,
-                                                             ((int32_t)g_hudScH - side_px) / 2 };
-                            hq.subImage.imageRect.extent = { side_px, side_px };
-                            hq.size = { g_cfg.radialHandSize, g_cfg.radialHandSize };
+                            // A RECTANGLE, not a square. MEASURED from a dump of
+                            // the capture (DumpRadialHud, 2750x2850): the radial
+                            // is a tall column, label to prompt about 1000 x 1850
+                            // px, centred near x 1335, with the health and EVE
+                            // bars at x 135-630, y 180-540. A square tall enough
+                            // for the label always clips the bars' corner.
+                            // radialHandCropW sets the width (fraction of the
+                            // capture HEIGHT); 0 keeps the old square.
+                            int32_t h_px = (int32_t)(g_cfg.radialHandCrop * (float)g_hudScH);
+                            int32_t w_px = g_cfg.radialHandCropW > 0.f
+                                ? (int32_t)(g_cfg.radialHandCropW * (float)g_hudScH) : h_px;
+                            if (w_px > (int32_t)g_hudScW) w_px = (int32_t)g_hudScW;
+                            if (h_px > (int32_t)g_hudScH) h_px = (int32_t)g_hudScH;
+                            if (w_px < 1) w_px = 1;
+                            if (h_px < 1) h_px = 1;
+                            // radialHandShift moves the crop centre horizontally
+                            // (+ = right), as a fraction of the capture width.
+                            const int32_t cx = ((int32_t)g_hudScW) / 2 +
+                                (int32_t)(g_cfg.radialHandShift * (float)g_hudScW);
+                            const int32_t cy = ((int32_t)g_hudScH) / 2;
+                            int32_t ox = cx - w_px / 2, oy = cy - h_px / 2;
+                            if (ox < 0) ox = 0;
+                            if (oy < 0) oy = 0;
+                            if (ox + w_px > (int32_t)g_hudScW) ox = (int32_t)g_hudScW - w_px;
+                            if (oy + h_px > (int32_t)g_hudScH) oy = (int32_t)g_hudScH - h_px;
+                            hq.subImage.imageRect.offset = { ox, oy };
+                            hq.subImage.imageRect.extent = { w_px, h_px };
+                            // radialHandSize is the HEIGHT; width keeps the
+                            // crop's aspect so nothing is stretched.
+                            hq.size = { g_cfg.radialHandSize * (float)w_px / (float)h_px,
+                                        g_cfg.radialHandSize };
                         }
                     }
 

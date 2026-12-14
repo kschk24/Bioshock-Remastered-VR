@@ -520,6 +520,8 @@ void Config_Load(const char* iniPath)
     g_cfg.radialOnHand = CfgBool("RadialOnHand", false);
     g_cfg.radialHandSize = CfgFloat("RadialHandSize", g_cfg.radialHandSize, 0.05f, 1.0f);
     g_cfg.radialHandCrop = CfgFloat("RadialHandCrop", g_cfg.radialHandCrop, 0.1f, 1.0f);
+    g_cfg.radialHandCropW = CfgFloat("RadialHandCropW", g_cfg.radialHandCropW, 0.0f, 1.0f);
+    g_cfg.radialHandShift = CfgFloat("RadialHandShift", g_cfg.radialHandShift, -0.5f, 0.5f);
     g_cfg.radialHandSide = CfgFloat("RadialHandSide", g_cfg.radialHandSide, -0.5f, 0.5f);
     g_cfg.radialHandUp = CfgFloat("RadialHandUp", g_cfg.radialHandUp, -0.5f, 0.5f);
     g_cfg.panelWorldLock = CfgBool("PanelWorldLock", false);
@@ -818,8 +820,8 @@ void Config_Load(const char* iniPath)
     CfgEcho("RadialOnHand", "%d%s", (int)g_cfg.radialOnHand,
         g_cfg.radialOnHand ? "   (radial beside the hand that opened it)" : "");
     if (g_cfg.radialOnHand)
-        CfgEcho("RadialHand", "size %.2f m  crop %.2f  side %.2f m  up %.2f m",
-            g_cfg.radialHandSize, g_cfg.radialHandCrop,
+        CfgEcho("RadialHand", "size %.2f m  crop %.2f  cropW %.2f  shift %.3f  side %.2f m  up %.2f m",
+            g_cfg.radialHandSize, g_cfg.radialHandCrop, g_cfg.radialHandCropW, g_cfg.radialHandShift,
             g_cfg.radialHandSide, g_cfg.radialHandUp);
     CfgEcho("PanelTextured", "%d%s", (int)g_cfg.panelTextured,
         g_cfg.panelTextured ? "   (panel pages bring their frames and backgrounds)" : "");
