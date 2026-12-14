@@ -142,6 +142,7 @@ static XrFovf ScaleFov(const XrFovf& f, float sh, float sv)
 }
 
 ID3D11Texture2D* DrawHook_HudTexture();   // DrawHook.cpp
+ID3D11Texture2D* DrawHook_BackbufferTexture();   // DrawHook.cpp
 ID3D11Texture2D* DrawHook_HudTextureForSubmit(ID3D11DeviceContext* ctx);
 bool             DrawHook_HudCaptured();  // DrawHook.cpp
 
@@ -200,6 +201,14 @@ static bool EnsureHudSwapchain()
 // the hand radial's crop can be set from measured pixel positions instead of a
 // third guess. Fails closed on any format it does not know. Called at most once
 // per session; the 31 MB staging copy is released straight after.
+static void DumpHudBmp(ID3D11Texture2D* src, const char* name);
+
+void XRSession_DumpTexture(ID3D11Texture2D* src, const char* name);   // DrawHook.cpp
+void XRSession_DumpTexture(ID3D11Texture2D* src, const char* name)
+{
+    DumpHudBmp(src, name);
+}
+
 static void DumpHudBmp(ID3D11Texture2D* src, const char* name)
 {
     if (!src || !g_dev || !g_ctx) return;
@@ -1251,6 +1260,7 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                         }
                         else if (!GameState_RadialPanelUp())
                             s_radialSince = 0;
+
 
                         // And once after 10 s of uninterrupted ordinary play:
                         // is the game's crosshair in the capture at all, and

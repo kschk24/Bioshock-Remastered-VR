@@ -244,6 +244,13 @@ static ID3D11DepthStencilView* g_hudDSV = nullptr;
 static unsigned g_hudW = 0, g_hudH = 0;
 static int      g_hudFmt = 0;
 static bool     g_hudClearedThisFrame = false;
+// Pre-boundary Bink capture: hkDraw rebinds the game's render targets right
+// after the redirected draw (see the PANEL BINK block in NoteDraw). The game
+// is mid-pass on the scene target there; its next draws must land back on it,
+// or the world starts rendering into the HUD capture.
+static bool     g_restoreRtPending = false;
+static ID3D11RenderTargetView* g_curRTVA[4] = {};
+static UINT     g_curRTVN = 0;
 
 // Latched ONCE per frame, never read live. A gate that flips mid-frame captures
 // half the interface and leaves the other half on the eye image, which looks
@@ -255,6 +262,12 @@ static unsigned g_hudDrawsLastFrame = 0;
 static unsigned long long g_hudDrawsTotal = 0;
 
 ID3D11Texture2D* DrawHook_HudTexture() { return g_hudTex; }
+ID3D11Texture2D* DrawHook_BackbufferTexture() {
+    ID3D11Texture2D* t = nullptr;
+    if (g_bbRes && SUCCEEDED(g_bbRes->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&t)) && t)
+        return t;
+    return nullptr;
+}
 bool DrawHook_HudCaptured() { return g_hudDrawsLastFrame > 0; }
 
 // ---- ALPHA REPAIR ----------------------------------------------------------
@@ -633,6 +646,7 @@ static ID3D11BlendState* CorrectedBlend(ID3D11DeviceContext* ctx,
     return fixed;
 }
 
+void XRSession_DumpTexture(ID3D11Texture2D* src, const char* name);   // XRSession.cpp
 static unsigned g_drawsSinceBind = 0;
 static bool     g_structDump = false;
 static int      g_structSeq = 0;
@@ -1293,6 +1307,28 @@ static void PollKeys()
     }
     kF3 = d9;
 
+    // F4 : dump the HUD capture and the current backbuffer (the eye image) to
+    // logs\cap.bmp and logs\eye.bmp. Gated on DumpRadialHud so it is off in
+    // normal use. For "where did this draw actually land" questions.
+    static bool kF4 = false;
+    const bool dF4 = (GetAsyncKeyState(VK_F4) & 0x8000) != 0;
+    if (dF4 && !kF4 && g_cfg.dumpRadialHud)
+    {
+        static int s_dumpN = 0;
+        char capName[32], eyeName[32];
+        snprintf(capName, sizeof(capName), "cap%d.bmp", s_dumpN);
+        snprintf(eyeName, sizeof(eyeName), "eye%d.bmp", s_dumpN);
+        ++s_dumpN;
+        if (g_hudTex) XRSession_DumpTexture(g_hudTex, capName);
+        if (ID3D11Texture2D* bb = DrawHook_BackbufferTexture())
+        {
+            XRSession_DumpTexture(bb, eyeName);
+            bb->Release();
+        }
+        Log(">>> BMP DUMP: wrote logs\\%s and logs\\%s", capName, eyeName);
+    }
+    kF4 = dF4;
+
     // Home : toggle the interface redirect. Every numpad key in this project is
     // already spoken for, which is why F3 above is not a numpad key either.
     static bool kHome = false;
@@ -1448,6 +1484,90 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                 }
             }
 
+            // BINK WATCH. While a panel page is up and the F3 frame dump is
+            // armed, log EVERY draw sampling the PanelBinkTex-sized square
+            // texture -- any lane, before or after the boundary, captured or
+            // not. The capture branch below only sees plain pre-boundary
+            // Draws, and the tester still sees the video full-screen, so a
+            // second copy on another lane or target is the open suspect. One
+            // armed frame of lines; silent otherwise.
+            if (g_cfg.panelBinkTex > 0 && GameState_PanelMovieUp() && srv0 &&
+                (g_boundaryReport || g_structDump))
+            {
+                unsigned ww = 0, hh = 0; int wf = 0;
+                LookupDesc(srv0, &ww, &hh, &wf);
+                if (ww == (unsigned)g_cfg.panelBinkTex && hh == ww)
+                    Log("    >> BINK DRAW: %u%c srv0 %p | rt %p%s%s%s",
+                        count, KindSuffix(kind), (void*)srv0, (void*)g_curRT,
+                        (g_curRT == g_bbRes) ? " BACKBUFFER" : "",
+                        g_hudHost ? ((g_curRT == g_hudHost) ? " [host]" : " [after boundary]") : " [before boundary]",
+                        (kind == KIND_DRAW && !samplesScene &&
+                         !(g_hudHost && g_curRT == g_hudHost)) ? " -> captured" : "");
+            }
+
+            // HACKING'S BINK BACKGROUND. Measured, 10:34 diagnostic round
+            // (Hacking as an AnchorMovie): while the hack screen is up, its
+            // background video draws a 4-vertex quad sampling a 1080x1080
+            // texture straight onto the BACKBUFFER (the eye image), around the
+            // composite boundary -- PanelTextured only reaches draws on the
+            // host, so the video stayed full-screen in the eye. While a panel
+            // page is up, capture that one draw into the HUD target instead.
+            // Not gated on boundary state: g_hudHost is set at the frame's
+            // composite, which may land before OR after the video draw, and
+            // gating on !g_hudHost captured it only on some frames. The host
+            // lane itself is excluded -- texOk already captures there.
+            // Scoped by texture size (PanelBinkTex), never by draw count.
+            if (srv0 && g_cfg.panelBinkTex > 0 &&
+                GameState_PanelMovieUp() &&
+                g_hudRedirect && g_hudGateOpen &&
+                kind == KIND_DRAW && g_hudRTV && g_hudDSV && !samplesScene &&
+                g_curRTVN == 1 && g_curRTVA[0] &&
+                !(g_hudHost && g_curRT == g_hudHost))   // host lane: texOk path
+            {
+                unsigned bw = 0, bh = 0; int bf = 0;
+                LookupDesc(srv0, &bw, &bh, &bf);
+                if (bw == (unsigned)g_cfg.panelBinkTex && bh == bw)
+                {
+                    if (!g_hudClearedThisFrame &&
+                        EnsureHudResources(ctx, g_curW, g_curH, g_curFmt))
+                    {
+                        const float clear[4] = { 0.f, 0.f, 0.f, 0.f };
+                        ctx->ClearRenderTargetView(g_hudRTV, clear);
+                        ctx->ClearDepthStencilView(g_hudDSV,
+                            D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+                        g_hudClearedThisFrame = true;
+                    }
+                    if (g_hudClearedThisFrame)
+                    {
+                        ID3D11DepthStencilView* useDsv =
+                            (g_cfg.hudDsvMode == 0) ? nullptr :
+                            (g_cfg.hudDsvMode == 2) ? g_curDSV : g_hudDSV;
+                        g_origOMSetRT(ctx, 1, &g_hudRTV, useDsv);
+
+                        ID3D11BlendState* bs = nullptr;
+                        FLOAT factor[4] = {}; UINT sampleMask = 0xFFFFFFFF;
+                        ctx->OMGetBlendState(&bs, factor, &sampleMask);
+                        ID3D11BlendState* fixedBs = CorrectedBlend(ctx, bs);
+                        if (g_cfg.hudAlphaFix && fixedBs && fixedBs != bs)
+                            ctx->OMSetBlendState(fixedBs, factor, sampleMask);
+                        if (bs) bs->Release();
+
+                        ++g_hudDrawsThisFrame;
+                        ++g_hudDrawsTotal;
+                        g_restoreRtPending = true;
+
+                        static DWORD lastBinkLog = 0;
+                        const DWORD nowB = GetTickCount();
+                        if (nowB - lastBinkLog >= 3000)
+                        {
+                            lastBinkLog = nowB;
+                            Log(">>> PANEL BINK: captured pre-boundary video draw %ux%u fmt %d",
+                                bw, bh, bf);
+                        }
+                    }
+                }
+            }
+
             // Two independent conditions, both true in every measured frame:
             // the draw samples the scene target, AND it writes to the
             // backbuffer. A vending machine's screen adds passes that can
@@ -1467,7 +1587,9 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                 // on. Cleared once per frame, at the boundary, and only when we
                 // are actually redirecting -- a frame where detection fails
                 // leaves the previous capture untouched rather than blanking it.
-                if (g_hudRedirect && g_hudGateOpen &&
+                // SKIP if the Bink path already captured this frame: that draw
+                // lands BEFORE the boundary, so clearing here would wipe it.
+                if (g_hudRedirect && g_hudGateOpen && !g_hudClearedThisFrame &&
                     EnsureHudResources(ctx, g_curW, g_curH, g_curFmt))
                 {
                     const float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -1480,8 +1602,29 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                     Log("    >> BOUNDARY: %u%c samples scene %p -> host %p",
                         count, KindSuffix(kind), (void*)scene, (void*)g_curRT);
             }
-            else if (g_hudHost && g_curRT == g_hudHost)
+            else if ((g_hudHost && g_curRT == g_hudHost) ||
+                     (GameState_PanelMovieUp() && g_curRT == g_bbRes))
             {
+                // While a panel page is up the world is paused, so the scene
+                // leader gets no geometry votes, the composite boundary is
+                // never detected, and g_hudHost stays null -- the page's UI
+                // would stay full-screen in the eye. On the backbuffer during
+                // a panel page, treat the backbuffer itself as the capture
+                // host. The world composite is still excluded: it samples the
+                // scene RT (an RT-bind texture) or the eye-sized scene copy,
+                // both of which texOk already rejects below.
+                if (!g_hudClearedThisFrame && g_curRT == g_bbRes &&
+                    GameState_PanelMovieUp() &&
+                    g_hudRedirect && g_hudGateOpen &&
+                    EnsureHudResources(ctx, g_curW, g_curH, g_curFmt))
+                {
+                    const float clear[4] = { 0.f, 0.f, 0.f, 0.f };
+                    ctx->ClearRenderTargetView(g_hudRTV, clear);
+                    ctx->ClearDepthStencilView(g_hudDSV,
+                        D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+                    g_hudClearedThisFrame = true;
+                }
+
                 // CUTSCENE BARS. The 29 matters: health/EVE fills are also
                 // textureless GameSWF draws, at 5 vertices.
                 if (kind == KIND_DRAW &&
@@ -1646,6 +1789,12 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                                 }
                             }
                         }
+                        // The Bink background is owned by the PANEL BINK
+                        // branch above; do not double-capture it here.
+                        if (texOk && g_cfg.panelBinkTex > 0 &&
+                            td.Width == (unsigned)g_cfg.panelBinkTex &&
+                            td.Height == td.Width)
+                            texOk = false;
                         // DIAGNOSTIC: log unique SRV sizes of textured draws that
                         // PASS the filter (will be captured). A scene copy that is
                         // a plain texture (not an RT) slips through the RT check
@@ -1811,6 +1960,11 @@ static void __stdcall hkOMSetRenderTargets(ID3D11DeviceContext* ctx, UINT n,
     g_curRT = res;
     g_curDSVNull = (dsv == nullptr);
     g_curDSV = dsv;
+    // The bound views, for restoring after a pre-boundary capture (the Bink
+    // path below). Same no-AddRef style as g_curDSV: used within the same
+    // frame, right after the game bound them. n can exceed 1; keep them all.
+    g_curRTVN = (n < 4) ? n : 4;
+    for (UINT i = 0; i < g_curRTVN; ++i) g_curRTVA[i] = rtvs ? rtvs[i] : nullptr;
     LookupDesc(res, &g_curW, &g_curH, &g_curFmt);   // must precede the Release
     if (res) res->Release();
 
@@ -1840,21 +1994,40 @@ static void __stdcall hkDrawIndexed(ID3D11DeviceContext* ctx,
 static void __stdcall hkDraw(ID3D11DeviceContext* ctx,
     UINT VertexCount, UINT StartVertex)
 {
-    if (NoteDraw(ctx, VertexCount, KIND_DRAW)) return;
+    bool skip = NoteDraw(ctx, VertexCount, KIND_DRAW) != 0;
 
-    const float vs = ViewportScaleFor(VertexCount, KIND_DRAW, ctx);
-    if (vs > 0.0f)
+    if (!skip)
     {
-        D3D11_VIEWPORT vp = {};
-        if (ViewportPush(ctx, &vp, vs))
+        const float vs = ViewportScaleFor(VertexCount, KIND_DRAW, ctx);
+        if (vs > 0.0f)
         {
-            g_origDraw(ctx, VertexCount, StartVertex);
-            ctx->RSSetViewports(1, &vp);
-            return;
+            D3D11_VIEWPORT vp = {};
+            if (ViewportPush(ctx, &vp, vs))
+            {
+                g_origDraw(ctx, VertexCount, StartVertex);
+                ctx->RSSetViewports(1, &vp);
+                skip = true;
+            }
         }
     }
 
-    g_origDraw(ctx, VertexCount, StartVertex);
+    if (!skip)
+        g_origDraw(ctx, VertexCount, StartVertex);
+
+    // The pre-boundary Bink capture redirected this draw into the HUD target
+    // while the game was mid-pass on the scene. Put the game's views back so
+    // the next world draw lands where the game expects it. Every exit path
+    // passes through here: a restore left pending would land on the NEXT
+    // draw and could send it to the wrong target.
+    if (g_restoreRtPending)
+    {
+        g_restoreRtPending = false;
+        if (g_curRTVN && g_curRTVA[0])
+        {
+            ID3D11DepthStencilView* d = g_curDSVNull ? nullptr : g_curDSV;
+            g_origOMSetRT(ctx, g_curRTVN, g_curRTVA, d);
+        }
+    }
 }
 
 static void __stdcall hkDrawIndexedInstanced(ID3D11DeviceContext* ctx,
@@ -2377,7 +2550,7 @@ bool DrawHook_Install(void* pDrawIndexed, void* pDraw,
         MH_EnableHook(pOMSetRenderTargets) == MH_OK)
     {
         g_addrOMSetRT = pOMSetRenderTargets;
-        Log("drawhook: OMSetRenderTargets hooked. Numpad 9 = frame structure dump.");
+        Log("drawhook: OMSetRenderTargets hooked. F3 = frame structure dump.");
     }
     else
     {

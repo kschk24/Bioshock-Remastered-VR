@@ -10,6 +10,7 @@ void DrawHook_SetBackbuffer(ID3D11Texture2D* bb);
 // The captured interface, on transparent black, or null before the first
 // successful capture. Same dimensions as the game's composite target.
 ID3D11Texture2D* DrawHook_HudTexture();
+ID3D11Texture2D* DrawHook_BackbufferTexture();
 
 // TRUE if at least one interface draw was redirected during the last frame.
 // XRSession uses this to decide whether to submit the HUD quad at all.

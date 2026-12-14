@@ -529,6 +529,7 @@ void Config_Load(const char* iniPath)
     g_cfg.panelTextured = CfgBool("PanelTextured", false);
     g_cfg.panelWidth = CfgFloat("PanelWidth", g_cfg.panelWidth, 0.2f, 4.0f);
     g_cfg.panelDist = CfgFloat("PanelDistance", g_cfg.panelDist, 0.4f, 5.0f);
+    g_cfg.panelBinkTex = CfgIntRange("PanelBinkTex", 0, 0, 8192);
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
     g_cfg.hideReticle = CfgBool("HideReticle", false);
     g_cfg.reticleTexMax = CfgIntRange("ReticleTexMax", g_cfg.reticleTexMax, 8, 4096);
@@ -833,6 +834,8 @@ void Config_Load(const char* iniPath)
         g_cfg.panelTextured ? "   (panel pages bring their frames and backgrounds)" : "");
     CfgEcho("PanelWorldLock", "%d%s", (int)g_cfg.panelWorldLock,
         g_cfg.panelWorldLock ? "   (panel screens pinned in the world where they open)" : "");
+    CfgEcho("PanelBinkTex", "%d%s", g_cfg.panelBinkTex,
+        g_cfg.panelBinkTex > 0 ? "   (hacking video captured onto the panel)" : "");
     if (g_cfg.panelWorldLock)
         CfgEcho("Panel", "width %.2f m  distance %.2f m", g_cfg.panelWidth, g_cfg.panelDist);
     CfgEcho("FollowMovies", "'%s'%s", g_cfg.followMovies,

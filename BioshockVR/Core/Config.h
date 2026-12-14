@@ -316,6 +316,13 @@ struct VrConfig
     float panelWidth      = 1.0f;
     float panelDist       = 1.4f;
 
+    // The Hacking screen's Bink background draws a full-screen quad sampling a
+    // square video texture into the scene picture BEFORE the composite
+    // boundary, where PanelTextured cannot reach it. While a panel page is up,
+    // a draw sampling a texture of this width (and the same height) is captured
+    // onto the panel instead of the eye. Measured 1080 on the GOG build; 0 = off.
+    int   panelBinkTex    = 0;
+
     // Read-only. Logs textured full-screen-ish quads with their viewport, once a
     // second, so an effect that covers only part of the view can be identified
     // by walking in and out of it. Silent unless such a draw happens.

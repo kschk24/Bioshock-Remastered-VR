@@ -26,3 +26,54 @@ First step is diagnostic and ini-only: move Hacking from the tester's PanelMovie
 - [ ] #2 Hack background on the panel, eye image free of the full-screen video
 - [ ] #3 Other screens unaffected
 <!-- AC:END -->
+
+## Notes
+
+2026-12-14 10:34 diagnostic (Hacking in AnchorMovies): the ANCHOR TEX probe
+named the Bink draw - a 4-vertex quad sampling a 1080x1080 fmt 28 texture into
+the 2750x2850 scene RT, BEFORE the composite boundary. AC #1 met.
+
+2026-12-14 10:37 build: new PanelBinkTex ini key (default 0). While a panel page
+is up, the pre-boundary draw sampling a PanelBinkTex-wide square texture is
+redirected into the HUD capture (lazy clear so the later boundary clear does
+not wipe it), and hkDraw rebinds the game's render targets right after the
+draw so mid-pass world rendering continues on the scene RT. Tester ini:
+Hacking back in PanelMovies, PanelBinkTex=1080, backups .bak-hacking-diag and
+.bak-binkfix. Expect `>>> PANEL BINK: captured pre-boundary video draw
+1080x1080 fmt 28` in the log.
+
+2026-12-14 10:39 round (10:37 build): capture FIRED ("PANEL BINK: captured
+pre-boundary video draw 1080x1080 fmt 28", every 3s while the hack was up; the
+screen routed to the panel; PanelBinkTex 1080 echoed) but the tester reports it
+still did not work. No post-boundary 1080 draw anywhere in the log (no PANEL
+TEX line for 1080x1080), so the eye's video is not a post-boundary copy.
+
+Suspects: a second Bink draw on another lane (DrawIndexed - the capture only
+matches plain Draw, and the old ANCHOR TEX probe deduped by texture size, so a
+second indexed copy was invisible to it), or the video reaching the eye by a
+different path entirely. Cannot distinguish the old probe's two 2750x2850 RTs
+(scene vs backbuffer - same size, only pointers differ).
+
+10:44 build: BINK WATCH diagnostic added - while a panel page is up and the F3
+frame dump is armed, every draw sampling the PanelBinkTex-sized square texture
+is logged with its lane, RT pointer, whether that RT is the backbuffer, and
+whether the capture took it. Also fixed the stale "Numpad 9" log message (the
+key has been F3 for months). No behavior change; awaiting the F3-during-hack
+run. What exactly the tester saw (video still in the eye? video on the
+panel?) is still unconfirmed.
+
+2026-12-14 11:19 run (11:13 build) F4 dumps, root cause chain complete:
+- eye0/cap0 (normal play): eye = 3D world, cap = HUD bars. Baselines sane.
+- eye1 (hack open): full hack UI in the EYE, black background, no video, no
+  world. cap1 (hack open): the Bink video frame (gears) IN THE CAPTURE.
+So the video capture works (earlier !g_hudHost gate was frame-order dependent;
+now it captures every frame while a panel page is up). Remaining bug: during
+the hack the world is paused -> no geometry votes -> SceneLeader() null ->
+composite boundary never detected -> g_hudHost null -> the UI capture branch
+(g_curRT == g_hudHost) never fires -> the interface stays full-screen in the eye.
+
+11:22 build: while GameState_PanelMovieUp() and the draw targets the
+BACKBUFFER, treat the backbuffer as the capture host (lazy clear included);
+world composite still excluded via the RT-bind / eye-sized texOk checks; the
+Bink-sized texture is excluded from texOk (owned by the PANEL BINK branch).
+F4 now writes numbered dumps (cap0/eye0, cap1/eye1, ...). Awaiting run.
