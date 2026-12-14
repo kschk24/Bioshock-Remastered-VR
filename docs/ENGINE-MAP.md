@@ -437,19 +437,19 @@ different skeletons cannot share all 47.
 
 ## Storefront divergence
 
-| Fact | Steam | Epic | GOG |
-|---|---:|---:|---:|
-| Module size | `0x01677000` | `0x01676000` | `0x01716000` |
-| `eventPlayerCalcView` RVA | `0x1BE7A0` | `0x1BE7A0` | `0x120A0` |
-| Delta function | `0x53D850` | `0x53F7B0` | signature finds 0 matches |
-| AHands vtable | `0xD8A28C` | `0xD8959C` | unknown |
-| SkeletonInstance vtable | `0xE19ACC` | `0xE190EC` | unknown |
-| `execGetPropertyTextByName` symbol | `0xE33F78` | `0xE33370` † | unchecked |
-| its native-table row | `0x11BE684` | `0x11BD6B4` † | unchecked |
-| `execGetPropertyTextByName` | `0x7346E0` | unchecked | unchecked |
-| `execGetPropertyText` | `0x734640` | unchecked | unchecked |
-| `execSetPropertyText` | `0x734840` | unchecked | unchecked |
-| `execSetPropertyTextByName` | `0x734940` | unchecked | unchecked |
+| Fact | Steam | Epic | GOG | Legacy (Steam 409710) ‡ |
+|---|---:|---:|---:|---:|
+| Module size | `0x01677000` | `0x01676000` | `0x01716000` | `0x1C53000` (exe 26,464,024 B, new `.2k` section) |
+| `eventPlayerCalcView` RVA | `0x1BE7A0` | `0x1BE7A0` | `0x120A0` | runtime FName/string scan (storefront-proof) |
+| Delta function | `0x53D850` | `0x53F7B0` | signature finds 0 matches | `0x5500C0` (kDeltaSig: exactly 1 match) |
+| AHands vtable | `0xD8A28C` | `0xD8959C` | unknown | unknown (ini check can be set `0`) |
+| SkeletonInstance vtable | `0xE19ACC` | `0xE190EC` | unknown | unknown (ini check can be set `0`) |
+| `execGetPropertyTextByName` symbol | `0xE33F78` | `0xE33370` † | str `0xDD8C68`, row `0x1150D44` | str `0x11A8118`, row `0x168CCE4` |
+| its native-table row | `0x11BE684` | `0x11BD6B4` † | see above | see above |
+| `execGetPropertyTextByName` | `0x7346E0` | unchecked | unchecked | runtime native scan |
+| `execGetPropertyText` | `0x734640` | unchecked | unchecked | runtime native scan |
+| `execSetPropertyText` | `0x734840` | unchecked | unchecked | runtime native scan |
+| `execSetPropertyTextByName` | `0x734940` | unchecked | unchecked | runtime native scan |
 
 **Steam values measured live, M3-S1, 2026-08-10**, identical across two launches
 and agreeing exactly with what static analysis predicted from the file. The
@@ -472,6 +472,12 @@ Open on alternate builds: the GOG delta signature (needs shortening or
 rederiving) and Steam-specific `EnginePtrRva`/`EngineVtableRva`, which is why the
 engine-Exec reticle disable fails on Epic and GOG.
 
+‡ **Legacy = the Steam "BioShock: Legacy Edition" update (app 409710, in-place
+replacement of the Remastered, exe dated Dec 2025)**, derived statically by
+`tools/legacy_scan.py` on 2026-12-14. Every anchor was validated by reproducing
+the documented GOG values from the GOG exe first. Legacy is a substantial
+rebuild (+3.2 MB `.text`), so no pre-Legacy RVA carries over.
+
 ## The engine-Exec chain on GOG (static, 2026-12-14)
 
 Derived offline from the shipped GOG `BioshockHD.exe` (21,700,512 bytes,
@@ -484,6 +490,22 @@ every failure mode fails closed (`ResolveExecThis` logs and does nothing).
 | `EngineVtableRva` | `0xDB97F4` | The primary vtable written by the constructor at `[this]` (three ctor/dtor sites write `0x116B97F4`); the MSVC RTTI Complete Object Locator immediately before it (`0xE16B34`) decodes to `.?AVUGameEngine@@` with `offset = 0`. |
 | `EngineExecRva` | `0x2C67B0` | `UGameEngine::Exec`: contains the pushes of the wide strings `L"OPEN"`, `L"SERVERTRAVEL"`, `L"QUIT"`; sole slot of the FExec secondary vtable at `0xDB97E8`. `L"SET"`/`L"GET"` live in the Super handler (`UEngine::Exec`, RVA `0x486120`), reached by the normal `Super::Exec` chain. |
 | `EngineExecThis` | `0x40` | Two independent confirmations: the FExec COL (`0xE16B20`) decodes to `.?AVUGameEngine@@` with `offset = 0x40`, and every constructor site writes the secondary vtable at `[this+0x40]`. |
+
+### The engine-Exec chain on Legacy (static, 2026-12-14)
+
+Same anchors as the GOG chain, run by `tools/legacy_scan.py` against the Steam
+Legacy exe (26,464,024 bytes, preferred base `0x10900000`, sections `.text`
+`0xED053B` / `.rdata` `0x41825A` / `.data` `0x659E00` / `.rsrc` / `.reloc` /
+new `.2k` launcher section). Not yet headset-verified; every failure mode
+fails closed.
+
+| Ini key | Legacy RVA | Provenance |
+|---|---:|---|
+| `EnginePtrRva` | `0x1885DE4` | Single-store `mov %esi,[0x12185DE4]` at RVA `0x864F15`, the only candidate combining a preceding `call` (factory) with a following virtual call at slot `0xEC` (`Init`) — the same structural test that picks `0x12F1424` on GOG. 292 `.text` refs. |
+| `EngineVtableRva` | `0x1186F18` | Live-read from the engine object in the first Legacy headset run (log: `vtable mismatch (actual 11A86F18, expected 11A86EFC)`). The static slot+`0xC` guess (`0x1186EFC`) was off by `0x1C` — Legacy's subobject layout differs, so trust the live value. |
+| `EngineExecRva` | `0x4D3A10` | Unique `L"SERVERTRAVEL"` wide string at RVA `0x118774C`, pushed once at RVA `0x4D3DE8`; function start walked back to prologue. |
+| `EngineExecThis` | `0x40` | Confirmed statically on Legacy: ctor at RVA `0x4D152E` writes the secondary vtable at `[this+0x40]` (`tools/legacy_execthis.py`). |
+| `kDelta_FnOff` (code) | `0x5500C0` | `kDeltaSig`/`kDeltaMask` from `CameraHook.cpp` finds exactly 1 match on Legacy (0 on GOG, as documented). The runtime scan finds it anyway, so no code change is strictly required. |
 
 Anchor chain, in case a GOG update moves things: the wide string `L"SERVERTRAVEL"`
 (`0x116B7D3C`, unique in `.rdata`) is pushed exactly once in `.text` → that code
