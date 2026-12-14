@@ -104,3 +104,35 @@ echo), `FLASHGUI: (\*\*\*|---)`, `PANEL PIN`, `RADIAL (PANEL|HAND)`,
   (item 003); intro skip via `-nointro` in Lutris (item 004).
 - Still open from the plan: final whole-branch review (fresh reviewer) and
   finishing-a-development-branch.
+
+## 2026-12-14 — tester round at 02:20 (build 02:19:18)
+
+Verified OK: map/pause/vending/manual pinned and usable, sizes fine for now
+(revisit later), crosshair dot hidden behind them, wheel + switching OK,
+sleeves after load fixed (tester + log: lock 0.45 s, 0 underflow, 0 RE-LOCK).
+
+Still broken, next session:
+
+1. **Player view inside page backdrops** (worst in pause menu: the
+   translucent background shows the live player view, squashed). The
+   render-target filter fired (`PANEL TEX: skipped render-target sample
+   2750x2850 fmt 28`) but the view still shows, so the game also samples a
+   plain (non-RT) copy of the scene. Next: log unique SRV sizes/formats of
+   textured draws captured under PanelTextured (diagnostic), then exclude by
+   size/aspect matching the eye RT (2750x2850, ~0.965) or its downsamples.
+2. **Stock reticle**: HudCenterMask blanked 171x171 of the HUD capture
+   (`HUD MASK ... ready`) and the reticle stayed, so the reticle is NOT in the
+   HUD capture: it is a textured draw left in the eye image. Tester ini set
+   back to HudCenterMask=0 (code stays, default 0). Real fix is item 006 or a
+   draw filter on the eye image (fingerprint tooling: Numpad * clear, 3 dump).
+3. **Hacking still full screen**: routed correctly (`HackingPC.swf ... ON THE
+   HUD PANEL`) but its background is a Bink video (`HackingBGbots.bik`),
+   probably drawn before the composite boundary, so it stays in the eye image.
+   Diagnose with the boundary report.
+4. **Hand radial crop**: right side (money) now cut, left side (health/EVE)
+   still visible at RadialHandCrop 0.55. The HUD capture is one eye's and
+   offset, so a centred crop is lopsided. Add a horizontal crop shift setting
+   (e.g. RadialHandShift) rather than shrinking further.
+
+Uncommitted code now also includes: render-target skip in DrawHook `texOk`,
+HudCenterMask (XRSession, banner `THE STOCK RETICLE, CUT OUT`).
