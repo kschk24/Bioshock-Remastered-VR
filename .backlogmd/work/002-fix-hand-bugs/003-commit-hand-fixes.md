@@ -2,10 +2,10 @@
 
 ```yaml
 task: Commit hand fixes
-status: in-progress
+status: done
 priority: 30
 dep: ["work/002-fix-hand-bugs/001-headset-test-hand-fixes.md"]
-assignee: "claude"
+assignee: ""
 requiresHumanReview: false
 expiresAt: null
 ```
@@ -20,4 +20,4 @@ Commit ArmHide.cpp and HandsProbe.cpp fixes as a separate fix commit.
 
 ## Acceptance criteria
 
-- [ ] Committed as fix(hands) on the branch
+- [x] Committed as fix(hands) on the branch

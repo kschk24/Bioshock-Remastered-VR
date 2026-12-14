@@ -2,10 +2,10 @@
 
 ```yaml
 task: Commit panel pages, PanelTextured and crosshair hide
-status: in-progress
+status: done
 priority: 50
 dep: ["work/001-feat-screens-in-the-world/001-headset-test-pinned-panel-pages.md"]
-assignee: "claude"
+assignee: ""
 requiresHumanReview: false
 expiresAt: null
 ```
@@ -20,5 +20,5 @@ Commit the tested code (CameraHook live view for PanelRouteUp, XRSession pin and
 
 ## Acceptance criteria
 
-- [ ] Committed on feat/radial-on-panel
-- [ ] hud.md mentions pinned panel and PanelTextured
+- [x] Committed on feat/radial-on-panel
+- [x] hud.md mentions pinned panel and PanelTextured
