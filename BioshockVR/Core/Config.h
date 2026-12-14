@@ -326,6 +326,7 @@ struct VrConfig
     // (64x64 or 87x86) on the backbuffer after the composite. Off by default.
     bool  hideReticle   = false;
     int   reticleTexMax = 256;   // skip draws sampling textures smaller than this
+    bool  dumpRadialHud = false; // one-shot BMP of the HUD capture while the radial is up
 
     // debug / probe --------------------------------------------------------------
     bool  drawHook = true;

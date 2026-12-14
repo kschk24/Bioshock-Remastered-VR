@@ -532,6 +532,7 @@ void Config_Load(const char* iniPath)
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
     g_cfg.hideReticle = CfgBool("HideReticle", false);
     g_cfg.reticleTexMax = CfgIntRange("ReticleTexMax", g_cfg.reticleTexMax, 8, 4096);
+    g_cfg.dumpRadialHud = CfgBool("DumpRadialHud", false);
 
     // debug / probe
     g_cfg.drawHook = CfgBool("EnableDrawHook", true);
@@ -841,6 +842,8 @@ void Config_Load(const char* iniPath)
         g_cfg.hideReticle ? "   (stock crosshair skipped on the eye image)" : "");
     if (g_cfg.hideReticle)
         CfgEcho("ReticleTexMax", "%d px", g_cfg.reticleTexMax);
+    if (g_cfg.dumpRadialHud)
+        CfgEcho("DumpRadialHud", "1   (one BMP of the HUD capture into logs\\ when the radial opens)");
     CfgEcho("HudDsvMode", "%d  (0 none, 1 private, 2 game's)", g_cfg.hudDsvMode);
 
     Log("[debug/probe]");

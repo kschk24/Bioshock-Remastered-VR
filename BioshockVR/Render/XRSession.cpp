@@ -195,6 +195,91 @@ static bool EnsureHudSwapchain()
     return true;
 }
 
+// ---- RADIAL HUD DUMP (DumpRadialHud, diagnostic) ---------------------------
+// One BMP of the processed HUD capture, written into logs\ next to the log, so
+// the hand radial's crop can be set from measured pixel positions instead of a
+// third guess. Fails closed on any format it does not know. Called at most once
+// per session; the 31 MB staging copy is released straight after.
+static void DumpHudBmp(ID3D11Texture2D* src, const char* name)
+{
+    if (!src || !g_dev || !g_ctx) return;
+    D3D11_TEXTURE2D_DESC d = {};
+    src->GetDesc(&d);
+    const bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM ||
+                      d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    const bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM ||
+                      d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    if (!rgba && !bgra)
+    {
+        Log(">>> RADIAL DUMP: format %d not handled, skipped", (int)d.Format);
+        return;
+    }
+    D3D11_TEXTURE2D_DESC sd = d;
+    sd.Usage = D3D11_USAGE_STAGING; sd.BindFlags = 0; sd.MiscFlags = 0;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ; sd.MipLevels = 1; sd.ArraySize = 1;
+    sd.SampleDesc.Count = 1; sd.SampleDesc.Quality = 0;
+    ID3D11Texture2D* st = nullptr;
+    if (FAILED(g_dev->CreateTexture2D(&sd, nullptr, &st)) || !st)
+    {
+        Log(">>> RADIAL DUMP: staging texture failed");
+        return;
+    }
+    g_ctx->CopySubresourceRegion(st, 0, 0, 0, 0, src, 0, nullptr);
+    D3D11_MAPPED_SUBRESOURCE m = {};
+    if (FAILED(g_ctx->Map(st, 0, D3D11_MAP_READ, 0, &m)))
+    {
+        st->Release();
+        Log(">>> RADIAL DUMP: map failed");
+        return;
+    }
+
+    char path[MAX_PATH] = {};
+    GetModuleFileNameA(nullptr, path, MAX_PATH);
+    char* slash = strrchr(path, '\\');
+    if (slash) slash[1] = 0;
+    strncat_s(path, MAX_PATH, "logs\\", _TRUNCATE);
+    strncat_s(path, MAX_PATH, name, _TRUNCATE);
+
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "wb") == 0 && f)
+    {
+        const uint32_t W = d.Width, H = d.Height;
+        const uint32_t imgBytes = W * H * 4;
+        #pragma pack(push, 1)
+        struct { uint16_t t; uint32_t sz; uint32_t r; uint32_t off; } fh =
+            { 0x4D42, 54 + imgBytes, 0, 54 };
+        struct { uint32_t sz; int32_t w, h; uint16_t pl, bpp; uint32_t comp, img;
+                 int32_t xr, yr; uint32_t used, imp; } ih =
+            { 40, (int32_t)W, -(int32_t)H, 1, 32, 0, imgBytes, 2835, 2835, 0, 0 };
+        #pragma pack(pop)
+        fwrite(&fh, sizeof(fh), 1, f);
+        fwrite(&ih, sizeof(ih), 1, f);
+        std::vector<uint8_t> row(W * 4);
+        for (uint32_t y = 0; y < H; ++y)
+        {
+            const uint8_t* s = (const uint8_t*)m.pData + (size_t)y * m.RowPitch;
+            for (uint32_t x = 0; x < W; ++x)
+            {
+                const uint8_t* p = s + x * 4;
+                uint8_t* o = &row[x * 4];
+                // BMP wants B G R A.
+                o[0] = rgba ? p[2] : p[0];
+                o[1] = p[1];
+                o[2] = rgba ? p[0] : p[2];
+                o[3] = p[3];
+            }
+            fwrite(row.data(), 1, row.size(), f);
+        }
+        fclose(f);
+        Log(">>> RADIAL DUMP: %ux%u fmt %d -> %s", W, H, (int)d.Format, path);
+    }
+    else
+        Log(">>> RADIAL DUMP: cannot open %s", path);
+
+    g_ctx->Unmap(st, 0);
+    st->Release();
+}
+
 static bool KeyFired(int vk, bool& prev)
 {
     const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -1146,6 +1231,47 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                     ID3D11Texture2D* hudSrc = DrawHook_HudTextureForSubmit(g_ctx);
                     g_ctx->CopyResource(g_hudImages[hi].texture,
                         hudSrc ? hudSrc : DrawHook_HudTexture());
+
+                    // DumpRadialHud: once, 500 ms after the radial first opens
+                    // (it animates in), so the dump shows it fully drawn.
+                    if (g_cfg.dumpRadialHud)
+                    {
+                        static bool s_dumped = false;
+                        static DWORD s_radialSince = 0;
+                        if (!s_dumped && GameState_RadialPanelUp())
+                        {
+                            const DWORD nowD = GetTickCount();
+                            if (!s_radialSince) s_radialSince = nowD;
+                            else if (nowD - s_radialSince >= 500)
+                            {
+                                s_dumped = true;
+                                DumpHudBmp(hudSrc ? hudSrc : DrawHook_HudTexture(),
+                                    "radial_hud.bmp");
+                            }
+                        }
+                        else if (!GameState_RadialPanelUp())
+                            s_radialSince = 0;
+
+                        // And once after 10 s of uninterrupted ordinary play:
+                        // is the game's crosshair in the capture at all, and
+                        // where? HudCenterMask blanks the exact centre, but the
+                        // capture is offset (the radial sits at x 1335, not
+                        // 1375), so a centred mask may simply have missed it.
+                        static bool s_playDumped = false;
+                        static DWORD s_playSince = 0;
+                        if (!s_playDumped)
+                        {
+                            const DWORD nowP = GetTickCount();
+                            if (GameState_PanelRouteUp()) s_playSince = 0;
+                            else if (!s_playSince) s_playSince = nowP;
+                            else if (nowP - s_playSince >= 10000)
+                            {
+                                s_playDumped = true;
+                                DumpHudBmp(hudSrc ? hudSrc : DrawHook_HudTexture(),
+                                    "hud_play.bmp");
+                            }
+                        }
+                    }
 
                     // ---- THE STOCK RETICLE, CUT OUT OF THE HUD (HudCenterMask) --
                     // The game's own crosshair sits dead centre of the HUD and
