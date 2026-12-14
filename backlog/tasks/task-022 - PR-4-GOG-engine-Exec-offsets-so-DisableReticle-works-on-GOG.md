@@ -1,10 +1,11 @@
 ---
 id: TASK-022
 title: 'PR 4: GOG engine-Exec offsets, so DisableReticle works on GOG'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@kschi'
 created_date: '2026-12-14 19:03'
-updated_date: '2026-12-14 19:22'
+updated_date: '2026-12-14 20:11'
 labels:
   - upstream
 milestone: m-1

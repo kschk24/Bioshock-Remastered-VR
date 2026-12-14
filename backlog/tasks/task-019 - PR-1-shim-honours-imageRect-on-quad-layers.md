@@ -1,10 +1,11 @@
 ---
 id: TASK-019
 title: 'PR 1: shim honours imageRect on quad layers'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@kschi'
 created_date: '2026-12-14 19:03'
-updated_date: '2026-12-14 19:22'
+updated_date: '2026-12-14 20:11'
 labels:
   - upstream
 milestone: m-1
