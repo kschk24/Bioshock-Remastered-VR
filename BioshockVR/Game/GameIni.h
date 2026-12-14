@@ -10,3 +10,7 @@
 //              WindowedViewportX/Y.
 // Everything else in Bioshock.ini is left strictly alone.
 void SyncGameIni();
+
+// Re-writes the display keys (viewports, window mode) at process exit, after
+// the game's own config save. Call from DLL_PROCESS_DETACH only.
+void SyncGameIniAtExit();

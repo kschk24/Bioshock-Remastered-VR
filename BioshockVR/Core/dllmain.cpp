@@ -301,5 +301,10 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID)
 
         CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr);
     }
+    else if (reason == DLL_PROCESS_DETACH)
+    {
+        // After the game's own config save -- see SyncGameIniAtExit.
+        SyncGameIniAtExit();
+    }
     return TRUE;
 }
