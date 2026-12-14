@@ -530,6 +530,8 @@ void Config_Load(const char* iniPath)
     g_cfg.panelWidth = CfgFloat("PanelWidth", g_cfg.panelWidth, 0.2f, 4.0f);
     g_cfg.panelDist = CfgFloat("PanelDistance", g_cfg.panelDist, 0.4f, 5.0f);
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
+    g_cfg.hideReticle = CfgBool("HideReticle", false);
+    g_cfg.reticleTexMax = CfgIntRange("ReticleTexMax", g_cfg.reticleTexMax, 8, 4096);
 
     // debug / probe
     g_cfg.drawHook = CfgBool("EnableDrawHook", true);
@@ -835,6 +837,10 @@ void Config_Load(const char* iniPath)
     CfgEcho("FollowMovies", "'%s'%s", g_cfg.followMovies,
         g_cfg.followMovies[0] ? "   (whole frame, follows your head)" : "");
     CfgEcho("WaterProbe", "%d", g_cfg.waterProbe);
+    CfgEcho("HideReticle", "%d%s", (int)g_cfg.hideReticle,
+        g_cfg.hideReticle ? "   (stock crosshair skipped on the eye image)" : "");
+    if (g_cfg.hideReticle)
+        CfgEcho("ReticleTexMax", "%d px", g_cfg.reticleTexMax);
     CfgEcho("HudDsvMode", "%d  (0 none, 1 private, 2 game's)", g_cfg.hudDsvMode);
 
     Log("[debug/probe]");

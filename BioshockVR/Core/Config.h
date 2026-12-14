@@ -321,6 +321,12 @@ struct VrConfig
     // by walking in and out of it. Silent unless such a draw happens.
     int   waterProbe = 1;
 
+    // Stock reticle: skip small textured draws on the eye image during normal
+    // play. Measured: the crosshair is a ~5-vertex draw sampling a small texture
+    // (64x64 or 87x86) on the backbuffer after the composite. Off by default.
+    bool  hideReticle   = false;
+    int   reticleTexMax = 256;   // skip draws sampling textures smaller than this
+
     // debug / probe --------------------------------------------------------------
     bool  drawHook = true;
     bool  gameState = true;     // read the game's own input context

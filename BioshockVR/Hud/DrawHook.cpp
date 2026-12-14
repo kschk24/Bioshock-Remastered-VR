@@ -1470,6 +1470,65 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
 
                 if (kind >= 0 && kind <= 4) ++g_postByKind[kind];
 
+                // RETICLE PROBE: log unique SRV0 sizes of textured draws that
+                // land on the backbuffer (eye image) outside any panel page.
+                // The stock crosshair is one of these -- HudCenterMask proved it
+                // is not in the HUD capture. Once its texture size is known we
+                // can filter by size and skip the draw entirely.
+                if (kind == KIND_DRAW && !GameState_PanelMovieUp())
+                {
+                    ID3D11Resource* r0 = PSSrv0Res(ctx);
+                    if (r0)
+                    {
+                        unsigned tw = 0, th = 0; int tf = 0;
+                        LookupDesc(r0, &tw, &th, &tf);
+                        if (tw > 0)
+                        {
+                            // Keyed on vertex count too: one atlas (2048x2048)
+                            // serves draws of several sizes, and a texture-only
+                            // key showed only whichever came first.
+                            struct RetSig { unsigned w, h, fmt, n; DWORD last; };
+                            static RetSig s_retSeen[48] = {};
+                            static int s_retN = 0;
+                            const DWORD nowT3 = GetTickCount();
+                            RetSig* slot = nullptr;
+                            for (int i = 0; i < s_retN; ++i)
+                                if (s_retSeen[i].w == tw && s_retSeen[i].h == th &&
+                                    s_retSeen[i].fmt == (unsigned)tf && s_retSeen[i].n == count)
+                                { slot = &s_retSeen[i]; break; }
+                            if (!slot && s_retN < 48) slot = &s_retSeen[s_retN++];
+                            if (slot && (slot->last == 0 || nowT3 - slot->last >= 3000))
+                            {
+                                slot->w = tw; slot->h = th; slot->n = count;
+                                slot->fmt = (unsigned)tf; slot->last = nowT3;
+                                Log(">>> RETICLE?: textured %u-vert draw on eye, samples %ux%u fmt %d",
+                                    count, tw, th, tf);
+                            }
+
+                            // HIDE RETICLE: skip small textured draws on the eye
+                            // during normal play that sample a texture smaller
+                            // than reticleTexMax. Measured: the crosshair is a
+                            // ~5-vert draw sampling 64x64 or 87x86. Scoped to
+                            // ordinary play -- panel pages and the radial need
+                            // every draw they get.
+                            if (g_cfg.hideReticle && !GameState_PanelRouteUp() &&
+                                count <= 6 &&
+                                (int)tw < g_cfg.reticleTexMax && (int)th < g_cfg.reticleTexMax)
+                            {
+                                static DWORD lastSkip = 0;
+                                const DWORD nowT5 = GetTickCount();
+                                if (nowT5 - lastSkip >= 2000)
+                                {
+                                    lastSkip = nowT5;
+                                    Log(">>> RETICLE: skipped %u-vert draw sampling %ux%u",
+                                        count, tw, th);
+                                }
+                                return true;
+                            }
+                        }
+                    }
+                }
+
                 // MEASURED, two windows in one session:
                 //   normal play -> CAPTURED: 5d  tex=no    (health / EVE bars)
                 //   the square  -> CAPTURED: 6d  tex=yes   (textured quad)
