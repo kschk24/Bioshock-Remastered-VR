@@ -1634,45 +1634,6 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
                 SnapBackbuffer(ctx, what);
             }
 
-            // ---- HOLD LIVE WORLD (TASK-018) ---------------------------------
-            // While a commentary tape is up the world is rendered and
-            // composited, then ONE post-composite pass blacks it: a 6-vertex
-            // Draw on the backbuffer sampling the eye-sized LDR frame copy,
-            // the second such draw in a row with the same texture (snapshots
-            // 19:07: snap2 world, snap3 100% black). Skip exactly that draw.
-            // LATER (19:13): the real culprit was a backbuffer CLEAR in the
-            // same gap, which draw-only snapshots cannot see -- hkClearRTV.
-            // This skip may be unneeded; test it alone before trusting it.
-            // Every term must match -- anything else passes untouched.
-            {
-                static ID3D11Resource* s_lastPostSrv = nullptr;
-                if (!g_hudHost) s_lastPostSrv = nullptr;   // new frame / pre-boundary
-                else if (g_curRT == g_bbRes)
-                {
-                    const bool sameAsLast = srv0 && srv0 == s_lastPostSrv;
-                    s_lastPostSrv = srv0;
-                    if (g_cfg.holdLiveWorld && GameState_HoldMovieUp() &&
-                        sameAsLast && kind == KIND_DRAW && count == 6 &&
-                        g_curDSVNull && srv0 != scene)
-                    {
-                        unsigned fw = 0, fh = 0; int ff = 0;
-                        LookupDesc(srv0, &fw, &fh, &ff);
-                        if (fw == g_curW && fh == g_curH && ff == g_curFmt)
-                        {
-                            static DWORD lastFadeLog = 0;
-                            const DWORD nowF = GetTickCount();
-                            if (nowF - lastFadeLog >= 2000)
-                            {
-                                lastFadeLog = nowF;
-                                Log(">>> HOLD LIVE: skipped the fade pass (6d samples %p %ux%u fmt %d)",
-                                    (void*)srv0, fw, fh, ff);
-                            }
-                            return true;
-                        }
-                    }
-                }
-            }
-
             if (!g_hudHost && samplesScene && g_curRT != g_bbRes)
             {
                 ++g_hostNotBB;
@@ -2630,88 +2591,54 @@ static void ParseConfigLists()
     else Log("drawhook: AnchorIndexCounts EMPTY -- in-game UIs will not be anchored.");
 }
 
-// ---- BACKBUFFER CLEAR / COPY PROBE (TASK-018) -------------------------------
-// Snapshots 19:11: with the fade draw skipped, the backbuffer still goes from
-// world (before the last 6d) to 100% black (before the video's 4d) with NO
-// draw in between -- so a non-draw operation blacks it. Clears and copies
-// that target the backbuffer while a hold page is up are logged; with
-// HoldLiveWorld a backbuffer clear AFTER the composite is skipped (the world
-// is already in it; the clear only erases it).
+// ---- PANEL LIVE WORLD: THE BACKBUFFER CLEAR (TASK-018) ---------------------
+// MEASURED 2026-12-14 (19:03-19:13): behind a fullscreen-Bink page (the
+// commentary tape) the engine renders the world and composites it to the
+// backbuffer exactly as behind the pause menu, then CLEARS the backbuffer to
+// black after the composite, before the video quad -- and the video quad goes
+// to the panel capture, so the eye is left black. With PanelLiveWorld, a
+// backbuffer clear AFTER the composite (g_hudHost set) on a PanelMovies page
+// is skipped; the world is already in it and the clear only erases it.
+// Clears before the composite (the ordinary start-of-frame one) pass
+// untouched, and a page whose composite is never detected is left alone --
+// fail closed. Scoped to named panel pages: the radial and ordinary play never
+// reach the skip. How it was found: docs/modules/hud.md.
 typedef void(__stdcall* PFN_ClearRTV)(ID3D11DeviceContext*, ID3D11RenderTargetView*, const FLOAT[4]);
-typedef void(__stdcall* PFN_CopyRes)(ID3D11DeviceContext*, ID3D11Resource*, ID3D11Resource*);
-typedef void(__stdcall* PFN_CopySub)(ID3D11DeviceContext*, ID3D11Resource*, UINT, UINT, UINT, UINT,
-    ID3D11Resource*, UINT, const D3D11_BOX*);
 static PFN_ClearRTV g_origClearRTV = nullptr;
-static PFN_CopyRes  g_origCopyRes = nullptr;
-static PFN_CopySub  g_origCopySub = nullptr;
-
-static bool ProbeLogDue(DWORD* last)
-{
-    const DWORD now = GetTickCount();
-    if (*last && now - *last < 2000) return false;
-    *last = now;
-    return true;
-}
 
 static void __stdcall hkClearRTV(ID3D11DeviceContext* ctx,
     ID3D11RenderTargetView* rtv, const FLOAT color[4])
 {
-    if (rtv && g_bbRes && GameState_HoldMovieUp())
+    if (rtv && g_bbRes && g_hudHost && GameState_PanelMovieUp())
     {
         ID3D11Resource* r = nullptr;
         rtv->GetResource(&r);
         if (r) r->Release();
         if (r == g_bbRes)
         {
-            const bool after = g_hudHost != nullptr;
-            const bool skip = after && g_cfg.holdLiveWorld;
             static DWORD last = 0;
-            if (ProbeLogDue(&last))
-                Log(">>> BB CLEAR: backbuffer cleared %s the composite to (%.2f %.2f %.2f %.2f)%s",
-                    after ? "AFTER" : "before", color[0], color[1], color[2], color[3],
-                    skip ? " -- SKIPPED (HoldLiveWorld)" : "");
-            if (skip) return;
+            const DWORD now = GetTickCount();
+            if (!last || now - last >= 5000)
+            {
+                last = now;
+                Log(">>> BB CLEAR: backbuffer cleared AFTER the composite to (%.2f %.2f %.2f %.2f)%s",
+                    color[0], color[1], color[2], color[3],
+                    g_cfg.panelLiveWorld ? " -- SKIPPED (PanelLiveWorld)" : "");
+            }
+            if (g_cfg.panelLiveWorld) return;
         }
     }
     g_origClearRTV(ctx, rtv, color);
 }
 
-static void LogBbCopy(const char* what, ID3D11Resource* dst, ID3D11Resource* src)
+void DrawHook_InstallClearHook(void* pClearRtv)
 {
-    if (!g_bbRes || dst != g_bbRes || !GameState_HoldMovieUp()) return;
-    static DWORD last = 0;
-    if (!ProbeLogDue(&last)) return;
-    unsigned w = 0, h = 0; int f = 0;
-    LookupDesc(src, &w, &h, &f);
-    Log(">>> BB COPY: %s into the backbuffer %s the composite from %p %ux%u fmt %d",
-        what, g_hudHost ? "AFTER" : "before", (void*)src, w, h, f);
-}
-
-static void __stdcall hkCopyRes(ID3D11DeviceContext* ctx, ID3D11Resource* dst,
-    ID3D11Resource* src)
-{
-    LogBbCopy("CopyResource", dst, src);
-    g_origCopyRes(ctx, dst, src);
-}
-
-static void __stdcall hkCopySub(ID3D11DeviceContext* ctx, ID3D11Resource* dst,
-    UINT dsub, UINT x, UINT y, UINT z, ID3D11Resource* src, UINT ssub,
-    const D3D11_BOX* box)
-{
-    LogBbCopy("CopySubresourceRegion", dst, src);
-    g_origCopySub(ctx, dst, dsub, x, y, z, src, ssub, box);
-}
-
-void DrawHook_InstallClearProbe(void* pClearRtv, void* pCopyRes, void* pCopySub)
-{
-    int ok = 0;
-    if (pClearRtv && MH_CreateHook(pClearRtv, &hkClearRTV, (LPVOID*)&g_origClearRTV) == MH_OK &&
-        MH_EnableHook(pClearRtv) == MH_OK) ++ok;
-    if (pCopyRes && MH_CreateHook(pCopyRes, &hkCopyRes, (LPVOID*)&g_origCopyRes) == MH_OK &&
-        MH_EnableHook(pCopyRes) == MH_OK) ++ok;
-    if (pCopySub && MH_CreateHook(pCopySub, &hkCopySub, (LPVOID*)&g_origCopySub) == MH_OK &&
-        MH_EnableHook(pCopySub) == MH_OK) ++ok;
-    Log("drawhook: backbuffer clear/copy probe %d of 3 hooked", ok);
+    const bool ok = pClearRtv &&
+        MH_CreateHook(pClearRtv, &hkClearRTV, (LPVOID*)&g_origClearRTV) == MH_OK &&
+        MH_EnableHook(pClearRtv) == MH_OK;
+    Log("drawhook: ClearRenderTargetView %s (PanelLiveWorld=%d)",
+        ok ? "hooked" : "NOT hooked -- panel pages keep the engine's clear",
+        (int)g_cfg.panelLiveWorld);
 }
 
 bool DrawHook_Install(void* pDrawIndexed, void* pDraw,

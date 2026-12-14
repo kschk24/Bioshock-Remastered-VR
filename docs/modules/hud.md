@@ -173,15 +173,18 @@ engine **clears the backbuffer to black** (`ClearRenderTargetView`, colour
 `(0,0,0,1)`) after the composite and before the video's 4-vertex quad. The
 video quad goes to the panel capture, so nothing is drawn over the black.
 
-**The fix.** `HoldLiveWorld=1` (default off): while a `PanelHoldMovies` page is
+**The fix.** `PanelLiveWorld=1` (default off): while any `PanelMovies` page is
 up, a backbuffer clear that comes **after** the composite (`g_hudHost` set) is
-skipped in `hkClearRTV`. The live stereo pair is then submitted instead of the
-frozen held pair. Clears before the composite (the ordinary start-of-frame clear)
-pass untouched. Log line: `BB CLEAR: ... AFTER the composite ... SKIPPED`.
+skipped in `hkClearRTV`, and `PanelHoldMovies` pages submit the live stereo pair
+instead of the frozen held pair. Clears before the composite (the ordinary
+start-of-frame clear) pass untouched. Log line: `BB CLEAR: ... AFTER the
+composite ... SKIPPED`. If a page's composite is never detected (`g_hudHost`
+stays null), its clear is neither skipped nor logged; fail closed.
 
-The same build also skips one post-composite 6-vertex pass (`HOLD LIVE: skipped
-the fade pass`). That pass was blamed by the first snapshot round, which could
-not see non-draw operations; whether it does anything on its own is untested.
+A post-composite 6-vertex pass was blamed first and skipped for one build, because
+the first snapshot round could not see non-draw operations. Tested alone after
+(19:18): the tape stays live without that skip, so it was never the cause and
+was removed.
 
 **How it was found, reusable for any "the eye goes black" question:**
 
@@ -193,7 +196,9 @@ not see non-draw operations; whether it does anything on its own is untested.
    The first black snapshot brackets the culprit between two draws.
 3. If the bracket holds no draw, the culprit is a NON-draw operation. Hook
    `ClearRenderTargetView` (slot 50), `CopyResource` (47) and
-   `CopySubresourceRegion` (46) and log any that target the backbuffer.
+   `CopySubresourceRegion` (46) and log any that target the backbuffer. The
+   copy hooks found nothing and were removed again; only the clear hook stays,
+   because the fix lives in it.
 
 Draw-only snapshots cannot tell a draw from a clear issued right after it.
 That cost one wasted headset cycle here.

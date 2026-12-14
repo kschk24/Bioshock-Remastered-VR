@@ -47,9 +47,10 @@ bool DrawHook_NoWorldRender();
 // ctxVT[20] == DrawIndexedInstanced,
 // ctxVT[21] == DrawInstanced -- 14/15 are Map/Unmap, do NOT hook those.
 // The last two may be null; that is not fatal.
-// TASK-018: ClearRenderTargetView / CopyResource / CopySubresourceRegion on
-// the backbuffer while a hold page is up. Not fatal if it fails.
-void DrawHook_InstallClearProbe(void* pClearRtv, void* pCopyRes, void* pCopySub);
+// TASK-018: ClearRenderTargetView, for PanelLiveWorld (skip the engine's
+// post-composite clear of the backbuffer on panel pages). Not fatal if it
+// fails -- the world is then black behind those pages, as before.
+void DrawHook_InstallClearHook(void* pClearRtv);
 
 bool DrawHook_Install(void* pDrawIndexed, void* pDraw,
     void* pDrawIndexedInstanced, void* pDrawInstanced,

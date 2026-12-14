@@ -1010,10 +1010,10 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
             // POSES they were rendered at (see the statics block for why the
             // poses are half the feature). Sampled once per pair here, at the
             // one place the whole pair is atomically in hand.
-            // HoldLiveWorld: the world stays live (DrawHook skips the
-            // engine's fade-to-black), so the live pair is the right one.
+            // PanelLiveWorld: the world stays live (DrawHook skips the
+            // engine's post-composite clear), so the live pair is the right one.
             const bool hold = GameState_HoldMovieUp() && g_holdValid &&
-                !g_cfg.holdLiveWorld;
+                !g_cfg.panelLiveWorld;
             static bool s_holdWas = false;
             if (hold != s_holdWas)
             {
@@ -1028,7 +1028,8 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                 // world "small with black around" and "not 3d". Dump the pair
                 // that is actually being held, and the pose/fov it goes out
                 // with next to this frame's live ones, once per engage.
-                if (hold)
+                // DumpRadialHud only: two 31 MB BMPs and a hitch per tape.
+                if (hold && g_cfg.dumpRadialHud)
                 {
                     const double R2D = 180.0 / 3.14159265358979323846;
                     D3D11_TEXTURE2D_DESC hd = {};
@@ -1130,7 +1131,10 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
             // can start between the two eyes of a pair, and that onset pair
             // is only ever pending -- when the hold engages it is skipped
             // and the held pair is the last FULLY live one.
-            if (!hold)
+            // Only while the held view can actually be used: a hold list is
+            // set and PanelLiveWorld is off. Otherwise this would cost two
+            // full eye copies on every pair for every player, for nothing.
+            if (!hold && g_cfg.panelHoldMovies[0] && !g_cfg.panelLiveWorld)
             {
                 if (g_pendValid)
                 {
