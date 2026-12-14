@@ -1185,6 +1185,47 @@ static void SubmitPair(ID3D11Texture2D* leftImg, ID3D11Texture2D* rightImg)
                                          g_hudDist * sinf(pit),
                                         -g_hudDist * cosf(yaw) * cosf(pit) };
 
+                    // ---- A PANEL SCREEN PINNED IN THE ROOM (PanelWorldLock) --
+                    // A PanelMovies page (vending, the manual) is a full screen
+                    // of interface; at HudWidthDeg it was "way too big, bigger
+                    // than the view". Latch a pose ONCE when it opens -- straight
+                    // ahead on the head's yaw, at head height, facing back -- and
+                    // hold it in LOCAL space, so the player can look away and
+                    // around the room. Re-latched on every new open. The radial
+                    // keeps its own placement below.
+                    {
+                        static bool  s_pinned = false;
+                        static XrPosef s_pin = {};
+                        const bool want = g_cfg.panelWorldLock &&
+                            GameState_PanelMovieUp() && !GameState_RadialPanelUp();
+                        if (!want) s_pinned = false;
+                        else
+                        {
+                            if (!s_pinned)
+                            {
+                                const XrQuaternionf& q = views[0].pose.orientation;
+                                float fx = -2.f * (q.x * q.z + q.w * q.y);
+                                float fz = -(1.f - 2.f * (q.x * q.x + q.y * q.y));
+                                float fl = sqrtf(fx * fx + fz * fz);
+                                if (fl < 1e-3f) { fx = 0.f; fz = -1.f; fl = 1.f; }
+                                fx /= fl; fz /= fl;
+                                const float hx = 0.5f * (views[0].pose.position.x + views[1].pose.position.x);
+                                const float hy = 0.5f * (views[0].pose.position.y + views[1].pose.position.y);
+                                const float hz = 0.5f * (views[0].pose.position.z + views[1].pose.position.z);
+                                const float th = atan2f(-fx, -fz);   // quad +Z back at the head
+                                s_pin.orientation = { 0.f, sinf(th * 0.5f), 0.f, cosf(th * 0.5f) };
+                                s_pin.position = { hx + fx * g_cfg.panelDist, hy, hz + fz * g_cfg.panelDist };
+                                s_pinned = true;
+                                Log(">>> PANEL PIN: %.2f m wide at %.2f m, yaw %.0f deg",
+                                    g_cfg.panelWidth, g_cfg.panelDist, th * 57.2958f);
+                            }
+                            hq.space = g_space;
+                            hq.pose = s_pin;
+                            hq.size = { g_cfg.panelWidth,
+                                        g_cfg.panelWidth * (float)g_hudScH / (float)g_hudScW };
+                        }
+                    }
+
                     // ---- THE RADIAL ON THE HAND (RadialOnHand) -------------
                     // While the radial holds the panel route, move the quad
                     // from the head to beside the hand whose button opened it:

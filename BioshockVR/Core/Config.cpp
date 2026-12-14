@@ -522,6 +522,9 @@ void Config_Load(const char* iniPath)
     g_cfg.radialHandCrop = CfgFloat("RadialHandCrop", g_cfg.radialHandCrop, 0.1f, 1.0f);
     g_cfg.radialHandSide = CfgFloat("RadialHandSide", g_cfg.radialHandSide, -0.5f, 0.5f);
     g_cfg.radialHandUp = CfgFloat("RadialHandUp", g_cfg.radialHandUp, -0.5f, 0.5f);
+    g_cfg.panelWorldLock = CfgBool("PanelWorldLock", false);
+    g_cfg.panelWidth = CfgFloat("PanelWidth", g_cfg.panelWidth, 0.2f, 4.0f);
+    g_cfg.panelDist = CfgFloat("PanelDistance", g_cfg.panelDist, 0.4f, 5.0f);
     g_cfg.waterProbe = CfgIntRange("WaterProbe", 1, 0, 1);
 
     // debug / probe
@@ -817,6 +820,10 @@ void Config_Load(const char* iniPath)
         CfgEcho("RadialHand", "size %.2f m  crop %.2f  side %.2f m  up %.2f m",
             g_cfg.radialHandSize, g_cfg.radialHandCrop,
             g_cfg.radialHandSide, g_cfg.radialHandUp);
+    CfgEcho("PanelWorldLock", "%d%s", (int)g_cfg.panelWorldLock,
+        g_cfg.panelWorldLock ? "   (panel screens pinned in the world where they open)" : "");
+    if (g_cfg.panelWorldLock)
+        CfgEcho("Panel", "width %.2f m  distance %.2f m", g_cfg.panelWidth, g_cfg.panelDist);
     CfgEcho("FollowMovies", "'%s'%s", g_cfg.followMovies,
         g_cfg.followMovies[0] ? "   (whole frame, follows your head)" : "");
     CfgEcho("WaterProbe", "%d", g_cfg.waterProbe);

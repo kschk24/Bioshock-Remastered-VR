@@ -302,6 +302,14 @@ struct VrConfig
     float radialHandSide  = 0.12f;   // metres toward the other hand
     float radialHandUp    = 0.05f;   // metres above the grip point
 
+    // PanelMovies screens (not the radial): pin the panel in the world where it
+    // opened, straight ahead at head height, so the player can look away and
+    // around the room. Width and distance in metres. Off = the head-locked HUD
+    // quad at HudWidthDeg, which for a full-screen page is bigger than the view.
+    bool  panelWorldLock  = false;
+    float panelWidth      = 1.0f;
+    float panelDist       = 1.4f;
+
     // Read-only. Logs textured full-screen-ish quads with their viewport, once a
     // second, so an effect that covers only part of the view can be identified
     // by walking in and out of it. Silent unless such a draw happens.
