@@ -1414,6 +1414,40 @@ static bool NoteDraw(ID3D11DeviceContext* ctx, unsigned count, int kind)
             ID3D11Resource* scene = SceneLeader();
             const bool samplesScene = (srv0 && scene && srv0 == scene);
 
+            // ANCHOR PROBE: while an AnchorMovies screen (e.g. Hacking) is up,
+            // log unique SRV0 sizes of textured draws on any large RT. The Bink
+            // video background is a full-screen textured quad somewhere in the
+            // frame; this names its texture size and whether it lands before or
+            // after the composite boundary.
+            if (srv0 && (GameState_AnchorMovieUp() || GameState_FollowMovieUp()))
+            {
+                unsigned tw = 0, th = 0; int tf = 0;
+                LookupDesc(srv0, &tw, &th, &tf);
+                if (tw > 0)
+                {
+                    struct AncSig { unsigned w, h, fmt; bool after; DWORD last; };
+                    static AncSig s_ancSeen[24] = {};
+                    static int s_ancN = 0;
+                    const DWORD nowT4 = GetTickCount();
+                    const bool after = (g_hudHost != nullptr);
+                    AncSig* slot = nullptr;
+                    for (int i = 0; i < s_ancN; ++i)
+                        if (s_ancSeen[i].w == tw && s_ancSeen[i].h == th &&
+                            s_ancSeen[i].fmt == (unsigned)tf &&
+                            s_ancSeen[i].after == after)
+                        { slot = &s_ancSeen[i]; break; }
+                    if (!slot && s_ancN < 24) slot = &s_ancSeen[s_ancN++];
+                    if (slot && (slot->last == 0 || nowT4 - slot->last >= 3000))
+                    {
+                        slot->w = tw; slot->h = th; slot->fmt = (unsigned)tf;
+                        slot->after = after; slot->last = nowT4;
+                        Log(">>> ANCHOR TEX: %u%c %s boundary, samples %ux%u fmt %d -> rt %ux%u",
+                            count, KindSuffix(kind), after ? "AFTER" : "before",
+                            tw, th, tf, g_curW, g_curH);
+                    }
+                }
+            }
+
             // Two independent conditions, both true in every measured frame:
             // the draw samples the scene target, AND it writes to the
             // backbuffer. A vending machine's screen adds passes that can
