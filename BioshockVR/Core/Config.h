@@ -95,6 +95,25 @@ struct VrConfig
     // hidden. Diagnostic only, writes nothing, and it stops on its own.
     bool  handRigProbe = false;
 
+    // TASK-012, Steam Legacy. At level load the Legacy exe parks the wrench
+    // actor ~7.35 m from the camera until the next equip snaps it back
+    // (tester-verified: switching weapons heals it). With this on, the 1 Hz
+    // GUNDIST line is joined by a GUNLOAD line -- AActor::Location at +0x1A0
+    // (Stage A's own measurement, both exes) beside the +0x1D8 read, plus the
+    // engine's own DrawScale at +0x2AC now that GunScale no longer writes
+    // there -- and a GUNBONES line with the attach bones 27/43/44. Read-only.
+    // Default 0; on only for the diagnostic headset cycle.
+    int   gunLoadProbe = 0;
+
+    // TASK-015. The pause menu's lore screen shows "right stick up and down"
+    // as its scroll hint, but pushing the stick does nothing, even though
+    // this mod forwards sThumbRY to the game while paused. With this on, the
+    // synthesized pad axes are logged at 200 ms while a menu is up, so one
+    // headset visit answers whether the axis leaves the mod (the 1 Hz PAD
+    // samples missed every push in the session that found the bug).
+    // Read-only. Default 0.
+    int   menuPadProbe = 0;
+
     // M6-S4. One-shot scan for the ability class list, plus a per-SWITCH search
     // for the pawn field naming the equipped plasmid. Read-only, never per
     // frame, and the match is self-validating.

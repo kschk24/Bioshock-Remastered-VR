@@ -1671,6 +1671,37 @@ static void Bone43Watch(int hand, const ClusterSpec& c)
     peak = 0.0f;
 }
 
+// ---- WEAPON BONES PROBE (TASK-012, diagnostic, read only) ------------------
+// The Steam Legacy exe parks the wrench actor ~7.35 m from the camera at every
+// level load until the next equip recomputes the attach -- the same "wrench
+// model location was super off, fixed by cycling through the weapons" the
+// tester once hit on GOG (Build U note above), but every load instead of once.
+// CameraHook's GUNLOAD line watches the ACTOR side; this is the other half:
+// the three bones the attach composes from. The engine decomposes bone 43 and
+// DIVIDES by its scale (see the lane table), so a far gun with healthy bones
+// means the staleness is upstream of the skeleton, not in it.
+// Called at GUNDIST's 1 Hz, only while GunLoadProbe is on; writes nothing.
+void ArmHide_WeaponBonesProbe()
+{
+    if (!g_bones || kWeaponAttachBone + 1 >= g_boneCount) return;
+
+    BoneTransform b27 = {}, b43 = {}, b44 = {};
+    if (!SafeRead(&g_bones[kRightWrist], &b27, sizeof(b27))) return;
+    if (!SafeRead(&g_bones[kWeaponAttachBone], &b43, sizeof(b43))) return;
+    if (!SafeRead(&g_bones[kWeaponAttachBone + 1], &b44, sizeof(b44))) return;
+
+    Log("  GUNBONES: b27 %7.2f %7.2f %7.2f  q %+.3f %+.3f %+.3f %+.3f | "
+        "b43 %7.2f %7.2f %7.2f  q %+.3f %+.3f %+.3f %+.3f  s %.2f %.2f %.2f | "
+        "b44 %7.2f %7.2f %7.2f  q %+.3f %+.3f %+.3f %+.3f",
+        b27.position[0], b27.position[1], b27.position[2],
+        b27.rotation[0], b27.rotation[1], b27.rotation[2], b27.rotation[3],
+        b43.position[0], b43.position[1], b43.position[2],
+        b43.rotation[0], b43.rotation[1], b43.rotation[2], b43.rotation[3],
+        b43.scale[0], b43.scale[1], b43.scale[2],
+        b44.position[0], b44.position[1], b44.position[2],
+        b44.rotation[0], b44.rotation[1], b44.rotation[2], b44.rotation[3]);
+}
+
 // ---- WHAT YOU ARE HOLDING CHANGED, SO THE POSE WE FROZE IS THE WRONG POSE ----
 // MEASURED, Build U, 2026-08-12. The cluster was captured once and replayed
 // through SEVEN weapon switches: `WEAPONHAND: cluster released` fired six times,

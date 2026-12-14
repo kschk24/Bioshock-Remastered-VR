@@ -221,6 +221,8 @@ void Config_Load(const char* iniPath)
     g_cfg.armHideHandsVt = CfgHex("ArmHideHandsVt", g_cfg.armHideHandsVt);
     g_cfg.armHideSkelVt = CfgHex("ArmHideSkelVt", g_cfg.armHideSkelVt);
     g_cfg.handRigProbe = CfgBool("HandRigProbe", false);
+    g_cfg.gunLoadProbe = CfgIntRange("GunLoadProbe", 0, 0, 1);
+    g_cfg.menuPadProbe = CfgIntRange("MenuPadProbe", 0, 0, 1);
     g_cfg.plasmidProbe = CfgBool("PlasmidProbe", true);
     // LeftHandTracked first, as the DEFAULT for OffHandTracked -- so an ini
     // written before the right hand joined keeps working, and a file carrying
@@ -673,6 +675,8 @@ void Config_Load(const char* iniPath)
     CfgEcho("HideArmSleeves", "%d   hands vt 0x%X  skel vt 0x%X",
         (int)g_cfg.hideArmSleeves, g_cfg.armHideHandsVt, g_cfg.armHideSkelVt);
     CfgEcho("HandRigProbe", "%d", (int)g_cfg.handRigProbe);
+    CfgEcho("GunLoadProbe", "%d", g_cfg.gunLoadProbe);
+    CfgEcho("MenuPadProbe", "%d", g_cfg.menuPadProbe);
     CfgEcho("PlasmidProbe", "%d", (int)g_cfg.plasmidProbe);
     CfgEcho("PerPlasmidTuning", "%d  class +0x%X, list +0x%X  %s",
         g_cfg.perPlasmidTuning, g_cfg.abilityClassOff, g_cfg.abilityListOff,

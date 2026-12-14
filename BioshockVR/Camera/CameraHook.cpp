@@ -1908,6 +1908,67 @@ void CameraHook_OffsetQuat(const float in[4], const float pyr[3], float out[4])
 // This replaces the ArrowCounts viewport hack outright -- that could only add a
 // constant screen offset to something still tracking the weapon, and its texture
 // match was loose enough to displace world geometry for a frame at a time.
+//
+// ---- ARROW HUNT (TASK-016, read only) ------------------------------------
+// The pawn field is a CLASS offset, and the Steam Legacy exe shifted the pawn's
+// late members (+0x998 -> +0x99C, +0xE34 -> +0x44 -- the WEP probe measured
+// both), and +0xAE4 sits in the shifted region: there the slot held
+// 0x445101BF, an ODD address, and no UObject is odd. Rather than guess the new
+// slot, find the arrow by the signature the GOG one already proved it carries:
+// some slot in its first 0x400 bytes points back at the pawn (measured at
+// +0x0AC there, but the signature is what matters, not the offset). The weapon
+// and the hands are excluded by pointer -- the weapon's owner field sits at
+// +0x454, beyond the scan window, but excluding it costs nothing and the hands
+// would otherwise match a pawn-owned actor near the camera exactly.
+// Runs once per pawn, only after the drive has refused the configured slot.
+static void HuntQuestArrow(const FVector& camLoc)
+{
+    static void* lastPawn = nullptr;
+    void* const pawn = HandsProbe_GetPawn();
+    if (!pawn || pawn == lastPawn) return;
+    lastPawn = pawn;
+
+    void* const hands = HandsProbe_Get();
+    void* const gun = (hands && IsMemoryValid((const uint8_t*)hands + 0x45C, 4))
+        ? *(void**)((const uint8_t*)hands + 0x45C) : nullptr;
+
+    Log(">>> ARROWHUNT: configured slot refused -- scanning pawn+0x400..0x1000 "
+        "for the arrow by its pawn back-reference.");
+
+    int hits = 0;
+    for (unsigned off = 0x400; off + 4 <= 0x1000; off += 4)
+    {
+        if (!IsMemoryValid((const uint8_t*)pawn + off, 4)) continue;
+        void* const p = *(void**)((const uint8_t*)pawn + off);
+        if (!p || p == pawn || p == hands || p == gun) continue;
+        if ((uintptr_t)p & 3) continue;                  // no UObject is odd
+        if (!IsMemoryValid((const uint8_t*)p + 0x1D8, 12)) continue;
+
+        bool owned = false;
+        for (unsigned o = 0; o + 4 <= 0x400; o += 4)
+        {
+            if (!IsMemoryValid((const uint8_t*)p + o, 4)) continue;
+            if (*(void**)((const uint8_t*)p + o) == pawn) { owned = true; break; }
+        }
+        if (!owned) continue;
+
+        const float* const L = (const float*)((const uint8_t*)p + 0x1D8);
+        const double dx = (double)L[0] - camLoc.x;
+        const double dy = (double)L[1] - camLoc.y;
+        const double dz = (double)L[2] - camLoc.z;
+        const double d = sqrt(dx * dx + dy * dy + dz * dz);
+        if (d > 250.0) continue;             // the arrow rides the player
+
+        Log(">>> ARROWHUNT: pawn+0x%03X -> 0x%08X   %6.1f cm from the camera"
+            "   loc %.1f %.1f %.1f",
+            off, (unsigned)(uintptr_t)p, d, L[0], L[1], L[2]);
+        ++hits;
+    }
+    if (!hits)
+        Log(">>> ARROWHUNT: no candidate -- the arrow is not a pawn field in "
+            "0x400..0x1000 on this exe.");
+}
+
 static void DriveQuestArrow(const FVector& camLoc)
 {
     if (!g_cfg.arrowPtrOff) return;
@@ -1919,6 +1980,47 @@ static void DriveQuestArrow(const FVector& camLoc)
     void* const arrow = *(void**)((uint8_t*)pawn + g_cfg.arrowPtrOff);
     if (!arrow) return;
     if (!IsMemoryWritable((uint8_t*)arrow + 0x1D8, sizeof(FVector))) return;
+
+    // ---- FAIL-CLOSED: THE ARROW MUST IDENTIFY ITSELF (TASK-016) ---------
+    // The old checks (non-null, writable) let a SHIFTED pawn layout hand this
+    // function any writable address -- on Legacy, an odd one -- and the
+    // parking spot below was written into it every frame. The GOG arrow
+    // carries a self-check: a slot in its first 0x400 bytes points back at
+    // the pawn (measured at +0x0AC by the ARROWBASE probe). An arrow that
+    // cannot name its owner is not the arrow. Validated ONCE PER POINTER, not
+    // per frame -- the scan is 256 readability probes and the fork already
+    // measured what per-frame VirtualQuery costs.
+    static void* s_checkedArrow = nullptr;
+    static bool  s_arrowOk = false;
+    static DWORD s_lastCheck = 0;
+    const DWORD nowCheck = GetTickCount();
+    if (arrow != s_checkedArrow && nowCheck - s_lastCheck >= 1000)
+    {
+        s_lastCheck = nowCheck;
+        s_checkedArrow = arrow;
+        s_arrowOk = false;
+        if (((uintptr_t)arrow & 3) == 0)
+        {
+            for (unsigned o = 0; o + 4 <= 0x400; o += 4)
+            {
+                if (!IsMemoryValid((const uint8_t*)arrow + o, 4)) continue;
+                if (*(void**)((const uint8_t*)arrow + o) == pawn)
+                { s_arrowOk = true; break; }
+            }
+        }
+        if (!s_arrowOk)
+        {
+            Log(">>> ARROW: refusing pawn+0x%X -> 0x%08X -- not the arrow on "
+                "this exe (no pawn back-reference in its first 0x400 bytes). "
+                "Nothing is written; hunting for the real slot.",
+                (unsigned)g_cfg.arrowPtrOff, (unsigned)(uintptr_t)arrow);
+        }
+    }
+    if (!s_arrowOk)
+    {
+        HuntQuestArrow(camLoc);
+        return;
+    }
 
     // Room frame, same yaw basis the head-position write uses, so "forward"
     // means where the body faces rather than where the eyes happen to point.
@@ -2150,6 +2252,38 @@ static void WatchGunDistance(const FVector& camLoc, const void* handsObj)
 
     Log("  GUNDIST: avg %6.1f cm   min %6.1f  max %6.1f  spread %5.1f   turn %+7.0f deg/s",
         n ? sum / n : 0.0, lo, hi, hi - lo, yawSum / 182.0444);
+
+    // ---- GUNLOAD (TASK-012, Steam Legacy, read only) ---------------------
+    // The Legacy exe parks the wrench actor ~7.35 m from the camera at every
+    // level load until the next equip recomputes the attach (tester-verified:
+    // cycling weapons heals it; the same thing hit once on GOG, Build U).
+    // GUNDIST above reads gun+0x1D8, a field Stage B found on the hands -- but
+    // AActor::Location is +0x1A0, agreed by three objects on BOTH exes, so the
+    // two only agree while the attach is honest. If +0x1A0 says ~50 cm while
+    // +0x1D8 says 735, the actor never moved and our read is the wrong member;
+    // if both say 735, the engine really placed it there. +0x2AC is DrawScale,
+    // now the engine's own value with GunScale=0 -- a shifted Legacy layout
+    // would show a number no sane DrawScale would hold. GUNBONES (ArmHide)
+    // completes the picture with the attach bones on the same tick.
+    if (g_cfg.gunLoadProbe)
+    {
+        double dLoc = -1.0;
+        if (IsMemoryValid(gun + 0x1A0, 12))
+        {
+            const float* const a = (const float*)(gun + 0x1A0);
+            const double dx2 = (double)a[0] - camLoc.x;
+            const double dy2 = (double)a[1] - camLoc.y;
+            const double dz2 = (double)a[2] - camLoc.z;
+            dLoc = sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
+        }
+        float drawScale = -1.0f;
+        if (IsMemoryValid(gun + 0x2AC, 4))
+            drawScale = *(const float*)(gun + 0x2AC);
+
+        Log("  GUNLOAD: Location+0x1A0 %7.1f cm   DrawScale+0x2AC %.3f",
+            dLoc, drawScale);
+        ArmHide_WeaponBonesProbe();
+    }
 
     lo = 1e9; hi = -1e9; sum = 0.0; n = 0; yawSum = 0;
 }

@@ -1645,6 +1645,26 @@ static void FillFromPad(const PadState& s, XI_STATE* out)
         else if (s.turnY < -0.6f) out->Gamepad.wButtons |= XI_DPAD_DOWN;
     }
 
+    // ---- MENUPAD (TASK-015, read only) ----------------------------------
+    // The pause menu's lore screen shows "right stick up and down" as its
+    // scroll hint, yet pushing the stick scrolls nothing -- while the branch
+    // above DOES forward sThumbRY while paused. One headset visit has to
+    // separate "the axis never left the mod" from "the game ignored it", and
+    // the 1 Hz PAD sample is too slow for that: every push in the session
+    // that found the bug fell between samples. 200 ms, menus only.
+    if (g_cfg.menuPadProbe && menuUp)
+    {
+        static DWORD lastMp = 0;
+        const DWORD nowMp = GetTickCount();
+        if (nowMp - lastMp >= 200)
+        {
+            lastMp = nowMp;
+            Log("  MENUPAD: raw turnX %+.2f turnY %+.2f  ->  pad RX %+d RY %+d",
+                s.turnX, s.turnY,
+                (int)out->Gamepad.sThumbRX, (int)out->Gamepad.sThumbRY);
+        }
+    }
+
     out->Gamepad.bLeftTrigger = ToTrigger(s.trigL);
     out->Gamepad.bRightTrigger = ToTrigger(s.trigR);
     if (Swing_RightTriggerActive()) out->Gamepad.bRightTrigger = 255;
@@ -1759,6 +1779,34 @@ static void FillFromPad(const PadState& s, XI_STATE* out)
     // Bit 1 LB, bit 2 RB -- Input_RadialHeld() only asks for nonzero.
     _InterlockedExchange(&g_radialHeld,
         ((btn & XI_LSHOULDER) ? 1 : 0) | ((btn & XI_RSHOULDER) ? 2 : 0));
+
+    // ---- PADBTN (read only) ---------------------------------------------
+    // "Hold A to listen" on a picked-up recording does nothing, and the
+    // game's own Default bind chain has the handlers (LogsPlaybackButton
+    // Pressed/Held/Released ride XENON_A), so the one fact still missing is
+    // whether a held A ever leaves this function in that moment. The 1 Hz
+    // PAD sample cannot answer a hold; edges can. Behind MenuPadProbe, which
+    // is the pad-diagnostic switch for this whole cycle.
+    if (g_cfg.menuPadProbe)
+    {
+        static WORD  s_prevFace = 0;
+        static DWORD s_aDownAt = 0;
+        const bool aNow = (btn & XI_A) != 0;
+        const bool aWas = (s_prevFace & XI_A) != 0;
+
+        if (aNow && !aWas)
+        {
+            s_aDownAt = GetTickCount();
+            Log("  PADBTN: A down");
+        }
+        if (!aNow && aWas)
+            Log("  PADBTN: A up  after %d ms", (int)(GetTickCount() - s_aDownAt));
+        if ((btn & XI_Y) && !(s_prevFace & XI_Y)) Log("  PADBTN: Y down");
+        if ((btn & XI_X) && !(s_prevFace & XI_X)) Log("  PADBTN: X down");
+        if ((btn & XI_B) && !(s_prevFace & XI_B)) Log("  PADBTN: B down");
+
+        s_prevFace = btn & (WORD)(XI_A | XI_B | XI_X | XI_Y);
+    }
     out->Gamepad.wButtons = btn;
 }
 

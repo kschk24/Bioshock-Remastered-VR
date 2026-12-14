@@ -97,6 +97,13 @@ void ArmHide_SetActorHidden(void* handsActor, bool hidden);
 // sleeves are hidden, because this file's own dirty-byte clear can freeze it.
 void ArmHide_RigProbe(void* handsActor);
 
+// ---- TASK-012: THE ATTACH BONES, NEXT TO THE FAR-ACTOR READING ------------
+// Read-only one-liner with the wrist and weapon attach bones (27/43/44) in the
+// live array, printed at GUNDIST's 1 Hz while GunLoadProbe is on. The Steam
+// Legacy exe parks the wrench actor ~7.35 m out at every level load; this says
+// whether the skeleton the attach decomposes is healthy while it happens.
+void ArmHide_WeaponBonesProbe();
+
 // ---- M6-S1: THE TRACKED FREE HAND ---------------------------------------
 // A rigid transform on one hand's bones: the cluster keeps its own shape while
 // its wrist goes wherever the caller asks. This is the ONE mechanism M6 is built
