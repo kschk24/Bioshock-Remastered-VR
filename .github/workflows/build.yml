@@ -68,8 +68,6 @@ jobs:
           args=()
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             args=(--release "${GITHUB_REF_NAME#v}")
-            test -f "dist/release-notes-${GITHUB_REF_NAME#v}.md" \
-              || { echo "::error::dist/release-notes-${GITHUB_REF_NAME#v}.md is missing"; exit 1; }
           fi
           tools/package-release.sh "${args[@]}" build-linux package
 

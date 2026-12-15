@@ -88,9 +88,8 @@ Facts learned the hard way in this fork:
 
 ## Releases
 
-**No release without a headset test.** The exact zip being published must have
-passed the full route in the headset, reported by the tester. CI only ever
-creates drafts. Procedure: the `cut-release` skill.
+**Headset gate:** publish only a zip the tester has passed in the headset. Use
+the `cut-release` skill for every release.
 
 ## Commits
 

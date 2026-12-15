@@ -4,7 +4,8 @@
 #
 # Usage: tools/package-release.sh [--release VERSION] [builddir] [outdir]
 #   --release 1.0.3-fork.1   also demand that the DLL source, README.txt and
-#                            changelog.txt all carry exactly that version
+#                            changelog.txt all carry exactly that version, and
+#                            that dist/release-notes-VERSION.md exists
 # Needs: curl, bsdtar (libarchive), cmp (diffutils), llvm-readobj.
 set -euo pipefail
 
@@ -48,6 +49,8 @@ if [ -n "$VERSION" ]; then
         head -3 "$ROOT/dist/$f" | grep -qxF " BioShock Remastered VR  |  $VERSION" \
             || die "dist/$f header does not say $VERSION"
     done
+    [ -s "$ROOT/dist/release-notes-$VERSION.md" ] \
+        || die "dist/release-notes-$VERSION.md is missing or empty"
     NAME="BioshockVR_$VERSION"
 else
     NAME="BioshockVR_dev-$(git -C "$ROOT" rev-parse --short HEAD)"
