@@ -1,5 +1,7 @@
 # BioShock Remastered VR — working notes for Claude
 
+This fork's own rules (Linux workflow, releases, backlog): @AGENTS.md
+
 Native VR mod for BioShock Remastered (`BioshockHD.exe`, 32-bit, D3D11, UE2.5
 fork with no reflection system). Everything here was found by scanning and
 measuring, not read out of an SDK.

@@ -86,6 +86,11 @@ Facts learned the hard way in this fork:
 - Elapsed-time math on `GetTickCount()` must not go negative when a stamp is
   taken after `now`.
 
+## Releases
+
+**Headset gate:** publish only a zip the tester has passed in the headset. Use
+the `cut-release` skill for every release.
+
 ## Commits
 
 Conventional commits, caveman style, author email from the repo owner's git

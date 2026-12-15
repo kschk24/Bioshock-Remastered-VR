@@ -1,0 +1,105 @@
+# Every push to dev and every PR into it: build, check, and attach the zip.
+# A version tag (v1.0.3-fork.1) also creates a DRAFT release with that zip.
+# Nothing here ever publishes. See .claude/skills/cut-release/SKILL.md.
+name: build
+
+on:
+  push:
+    branches: [dev]
+    tags: ['v*-fork.*']          # upstream's own tags must not trigger this
+    paths-ignore: ['backlog/**', 'docs/**']
+  pull_request:
+    branches: [dev]
+    paths-ignore: ['backlog/**', 'docs/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  XWIN_VERSION: 0.10.0
+  XWIN_SHA: d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Arch, like the machine tools/build-linux.sh is written on: the MSVC
+    # headers demand a newer clang than Ubuntu LTS ships.
+    container: archlinux:base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # git must be there before checkout, or .gitattributes (CRLF) is ignored.
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git diffutils clang lld llvm openxr
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - id: xwin
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .xwin
+          key: xwin-${{ env.XWIN_VERSION }}-x86
+
+      - name: Fetch MSVC CRT and Windows SDK
+        if: steps.xwin.outputs.cache-hit != 'true'
+        run: |
+          n="xwin-$XWIN_VERSION-x86_64-unknown-linux-musl"
+          curl -sSfL --retry 3 -o /tmp/xwin.tgz \
+            "https://github.com/Jake-Shadle/xwin/releases/download/$XWIN_VERSION/$n.tar.gz"
+          echo "$XWIN_SHA  /tmp/xwin.tgz" | sha256sum --check
+          tar -xzf /tmp/xwin.tgz -C /tmp
+          # Same filesystem as the output: xwin moves files, it does not copy.
+          "/tmp/$n/xwin" --accept-license --arch x86 --cache-dir "$PWD/.xwin-cache" \
+            splat --output "$PWD/.xwin"
+
+      - name: Build
+        run: XWIN="$PWD/.xwin" tools/build-linux.sh
+
+      - name: Check and package
+        run: |
+          args=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            args=(--release "${GITHUB_REF_NAME#v}")
+          fi
+          tools/package-release.sh "${args[@]}" build-linux package
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: package/*.zip
+          if-no-files-found: error
+
+  draft-release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          zip="BioshockVR_$version.zip"
+          {
+            echo "> **DRAFT, NOT HEADSET TESTED.** Publish only after this exact zip passed in the headset."
+            echo "> sha256 \`$(sha256sum "package/$zip" | cut -d' ' -f1)\`"
+            echo
+            cat "dist/release-notes-$version.md"
+          } > body.md
+          gh release create "$GITHUB_REF_NAME" "package/$zip" --draft --verify-tag \
+            --title "BioShock Remastered VR v$version" --notes-file body.md

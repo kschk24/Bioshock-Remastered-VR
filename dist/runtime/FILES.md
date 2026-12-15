@@ -88,6 +88,9 @@ return is harmless, a missing static import is fatal. `Input_Pulse`
 
 ## Assembling a release
 
+> **This fork automates the steps below** in `tools/package-release.sh`, which CI
+> runs on every build. Change a step here, change it there.
+
 1. Build all three projects `Release | Win32` — `BioshockVR.dll`, `dxgi.dll`, and
    the shim.
 2. Rename the shim's output to `openxr_loader_steam.dll`.
