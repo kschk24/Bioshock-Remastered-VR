@@ -5,7 +5,7 @@
 # Usage: tools/package-release.sh [--release VERSION] [builddir] [outdir]
 #   --release 1.0.3-fork.1   also demand that the DLL source, README.txt and
 #                            changelog.txt all carry exactly that version
-# Needs: curl, bsdtar (libarchive), llvm-readobj.
+# Needs: curl, bsdtar (libarchive), cmp (diffutils), llvm-readobj.
 set -euo pipefail
 
 VERSION=""

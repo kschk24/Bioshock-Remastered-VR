@@ -35,7 +35,7 @@ jobs:
     steps:
       # git must be there before checkout, or .gitattributes (CRLF) is ignored.
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git clang lld llvm openxr
+        run: pacman -Syu --noconfirm --needed git diffutils clang lld llvm openxr
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
