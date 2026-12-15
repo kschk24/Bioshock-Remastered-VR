@@ -1,5 +1,47 @@
 # BioShock Remastered VR
 
+> ## This is a fork
+>
+> It builds on [BioVRDev/Bioshock-Remastered-VR](https://github.com/BioVRDev/Bioshock-Remastered-VR),
+> the original mod, and all credit for it goes there. This fork adds in-game
+> menus that float in the 3D world instead of flattening your whole view. I plan
+> to offer my changes to the original project. Until then, you can try them here.
+>
+> **What this fork adds**
+> - The weapon and plasmid radial opens beside your hand, with the world still in 3D
+> - The pause menu, map, vending machines and manual open on a panel that stays
+>   where it appeared, while your head and hands keep moving
+> - Developer commentary tapes play on that panel, with the live world behind it
+> - Steam Frame controller bindings, by [katsanva](https://github.com/katsanva/Bioshock-Remastered-VR)
+> - The right resolution without black bars on the current Steam version, from
+>   the second launch on
+> - Hand fixes for weapon switches and level loads
+>
+> **Still in progress**
+> - The hacking screen on the panel: built, not yet tested in the headset
+> - The VR view can drop out while a Vita-Chamber revives you
+> - The quest arrow can sit at your eyes on the current Steam version
+>
+> **How to get it:** there is no ready-made download of this fork yet, so for now
+> you have to build it from the `dev` branch. Releases on the original project do
+> not contain these features.
+>
+> **The new menus are off by default.** Change these existing lines in
+> `BioshockVR.ini` to turn them on:
+>
+> ```ini
+> RadialOnPanel=1
+> RadialOnHand=1
+> PanelWorldLock=1
+> PanelTextured=1
+> PanelLiveWorld=1
+> PanelMovies=ingamemanual;craftingstationPC;PausePC;Maps;DeveloperFilmContainer
+> AnchorMovies=PlasmidTraining;Hacking;GeneBank;PlasmidEquip;PlasmiNow;Warning
+> ```
+>
+> Found a bug in this version? Please don't report it to the original project
+> unless it also happens with their release.
+
 Native VR for BioShock Remastered. Real stereo rendering, head tracking, motion
 controllers and 6-DOF weapon holding.
 
