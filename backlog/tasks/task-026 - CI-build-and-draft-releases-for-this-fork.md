@@ -5,10 +5,13 @@ status: In Progress
 assignee:
   - '@kschi'
 created_date: '2026-12-15 20:21'
+updated_date: '2026-12-15 20:29'
 labels:
   - ci
   - release
 dependencies: []
+references:
+  - 'https://github.com/kschk24/Bioshock-Remastered-VR/pull/1'
 ordinal: 27000
 ---
 
@@ -22,6 +25,12 @@ Releases were assembled by hand upstream, which shipped wrong files. CI builds a
 <!-- AC:BEGIN -->
 - [ ] #1 Push to dev and PRs into dev build all three DLLs and attach a checked zip
 - [ ] #2 A v*-fork.* tag creates a draft release with the zip, never a published one
-- [ ] #3 Packaging fails on a version mismatch, missing xr exports, bad dxgi.dll dependencies or LF batch files
-- [ ] #4 AGENTS.md states that no release ships without a headset test, and the cut-release skill holds the procedure
+- [x] #3 Packaging fails on a version mismatch, missing xr exports, bad dxgi.dll dependencies or LF batch files
+- [x] #4 AGENTS.md states that no release ships without a headset test, and the cut-release skill holds the procedure
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+PR run 49639527790 green, artifact holds the expected 11 files. AC 1 open until a push to dev ran, AC 2 until the first fork tag.
+<!-- SECTION:NOTES:END -->
