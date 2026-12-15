@@ -56,7 +56,8 @@ jobs:
             "https://github.com/Jake-Shadle/xwin/releases/download/$XWIN_VERSION/$n.tar.gz"
           echo "$XWIN_SHA  /tmp/xwin.tgz" | sha256sum --check
           tar -xzf /tmp/xwin.tgz -C /tmp
-          "/tmp/$n/xwin" --accept-license --arch x86 --cache-dir /tmp/xwin-cache \
+          # Same filesystem as the output: xwin moves files, it does not copy.
+          "/tmp/$n/xwin" --accept-license --arch x86 --cache-dir "$PWD/.xwin-cache" \
             splat --output "$PWD/.xwin"
 
       - name: Build
