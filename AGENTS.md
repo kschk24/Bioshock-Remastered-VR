@@ -86,6 +86,12 @@ Facts learned the hard way in this fork:
 - Elapsed-time math on `GetTickCount()` must not go negative when a stamp is
   taken after `now`.
 
+## Releases
+
+**No release without a headset test.** The exact zip being published must have
+passed the full route in the headset, reported by the tester. CI only ever
+creates drafts. Procedure: the `cut-release` skill.
+
 ## Commits
 
 Conventional commits, caveman style, author email from the repo owner's git
