@@ -8,19 +8,24 @@
 > to offer my changes to the original project. Until then, you can try them here.
 >
 > **What this fork adds**
+> - Compatibility with the Steam **Legacy Edition update**: the right resolution
+>   without black bars from the second launch on (with
+>   [katsanva](https://github.com/katsanva/Bioshock-Remastered-VR)'s fix), a
+>   correctly sized main menu, and the Legacy values for hiding the game's flat
+>   crosshair (in `BioshockVR.ini`, commented out, next to the GOG ones)
 > - The weapon and plasmid radial opens beside your hand, with the world still in 3D
 > - The pause menu, map, vending machines and manual open on a panel that stays
 >   where it appeared, while your head and hands keep moving
 > - Developer commentary tapes play on that panel, with the live world behind it
 > - Steam Frame controller bindings, by [katsanva](https://github.com/katsanva/Bioshock-Remastered-VR)
-> - The right resolution without black bars on the current Steam version, from
->   the second launch on
 > - Hand fixes for weapon switches and level loads
 >
 > **Still in progress**
 > - The hacking screen on the panel: built, not yet tested in the headset
 > - The VR view can drop out while a Vita-Chamber revives you
-> - The quest arrow can sit at your eyes on the current Steam version
+> - Legacy Edition: the weapon can appear far away after loading a save. Switch
+>   weapon or plasmid once to fix it
+> - Legacy Edition: the quest arrow can sit right in front of your eyes
 >
 > **How to get it:** there is no ready-made download of this fork yet, so for now
 > you have to build it from the `dev` branch. Releases on the original project do
